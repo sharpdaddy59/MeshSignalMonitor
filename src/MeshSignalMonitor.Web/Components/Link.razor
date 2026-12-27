@@ -1,0 +1,12 @@
+@inherits LivePage
+@{
+    var s = Feed.Link;
+    var (mark, css, text) = s.State switch
+    {
+        LinkState.Connected => ("●", "normal", $"Connected to {s.Detail}"),
+        LinkState.Connecting => ("…", "learning", s.Detail),
+        LinkState.Retrying => ("▲", "fading", $"Not connected, trying again. {s.Detail}"),
+        _ => ("○", "learning", "Showing recorded data, radio not in use"),
+    };
+}
+<span class="health @css"><span class="mark" aria-hidden="true">@mark</span>@text</span>

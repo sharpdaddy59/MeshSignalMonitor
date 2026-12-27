@@ -1,0 +1,9 @@
+@* Shape and word carry the state; color only supports them. *@
+<span class="health @Value.ToString().ToLowerInvariant()"><span class="mark" aria-hidden="true">@Icon</span>@Value</span>
+@code {
+    [Parameter, EditorRequired] public Health Value { get; set; }
+    private string Icon => Value switch
+    {
+        Health.Normal => "●", Health.Fading => "▼", Health.Quiet => "○", Health.Unclear => "?", _ => "…",
+    };
+}

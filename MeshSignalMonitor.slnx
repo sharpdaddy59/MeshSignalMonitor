@@ -1,4 +1,6 @@
 <Solution>
+  <Project Path="src/MeshSignalMonitor.Core/MeshSignalMonitor.Core.csproj" />
+  <Project Path="src/MeshSignalMonitor.Web/MeshSignalMonitor.Web.csproj" />
   <Project Path="src/MeshSignalMonitor/MeshSignalMonitor.csproj" />
   <Project Path="tests/MeshSignalMonitor.Tests/MeshSignalMonitor.Tests.csproj" />
 </Solution>

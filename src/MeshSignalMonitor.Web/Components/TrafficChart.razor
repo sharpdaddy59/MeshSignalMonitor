@@ -1,0 +1,73 @@
+@{
+    var from = To - Range;
+    var slot = Range / Count;
+    var counts = Counts(from, slot);
+    var top = Math.Max(4, counts.Max(c => c.Sum()));
+    var step = Format.Step(top);
+    double scale = (top + step - 1) / step * step;
+}
+<div class="legend">
+    @for (var k = 0; k < Kinds.Length; k++) { <span><i class="key k@(k)"></i>@Kinds[k]</span> }
+    <span><i class="key off"></i>Not listening</span>
+</div>
+<div class="chart traffic" role="img" aria-label="Packets received over time, by type. The table below has the numbers.">
+    @for (var n = 0; n <= scale; n += step)
+    {
+        <div class="grid" style="bottom:@Format.Pct(n / scale)"><span>@n</span></div>
+    }
+    <div class="columns">
+        @for (var i = 0; i < Count; i++)
+        {
+            var c = counts[i];
+            var start = from + i * slot;
+            var listened = View.ListeningTime(start, start + slot);
+            var off = c.Sum() == 0 && listened < slot / 10;
+            <div class="column @(off ? "off" : "")" data-tip="@Tip(start, c, off)">
+                @for (var k = Kinds.Length - 1; k >= 0; k--)
+                {
+                    if (c[k] > 0) { <i class="k@(k)" style="height:@Format.Pct(c[k] / scale)"></i> }
+                }
+            </div>
+        }
+    </div>
+    @for (var i = 0; i < 4; i++)
+    {
+        <span class="tick" style="left:@Format.Pct(i / 4.0)">@Format.Clock(from + i * Range / 4, Range)</span>
+    }
+</div>
+<details class="table">
+    <summary>Show as table</summary>
+    <table>
+        <thead><tr><th>From</th>@foreach (var kind in Kinds) { <th class="num">@kind</th> }</tr></thead>
+        <tbody>
+            @for (var i = Count - 1; i >= 0; i--)
+            {
+                if (counts[i].Sum() == 0) continue;
+                <tr><td>@Format.Clock(from + i * slot, Range)</td>@foreach (var n in counts[i]) { <td class="num">@n</td> }</tr>
+            }
+        </tbody>
+    </table>
+</details>
+@code {
+    private const int Count = 48;
+    private static readonly string[] Kinds = ["Channel messages", "Direct messages", "Adverts", "Routing and acks", "Requests"];
+
+    [Parameter, EditorRequired] public MeshView View { get; set; } = null!;
+    [Parameter, EditorRequired] public TimeSpan Range { get; set; }
+    private DateTimeOffset To => View.Now;
+
+    private static int Kind(Packet p) => p.PayloadType switch { 5 or 6 => 0, 2 => 1, 4 => 2, 0 or 1 or 7 => 4, _ => 3 };
+
+    private int[][] Counts(DateTimeOffset from, TimeSpan slot)
+    {
+        var counts = Enumerable.Range(0, Count).Select(_ => new int[Kinds.Length]).ToArray();
+        foreach (var r in View.Data.Receptions)
+            if (r.Time >= from && r.Time < To)
+                counts[Math.Min(Count - 1, (int)((r.Time - from) / slot))][Kind(r.Packet)]++;
+        return counts;
+    }
+
+    private string Tip(DateTimeOffset start, int[] c, bool off) => off
+        ? $"{Format.Clock(start, Range)}\nNot listening"
+        : $"{Format.Clock(start, Range)}\n{c.Sum()} packets" + string.Concat(Kinds.Zip(c).Where(x => x.Second > 0).Select(x => $"\n{x.First}: {x.Second}"));
+}

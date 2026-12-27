@@ -1,0 +1,148 @@
+@page "/"
+@inherits LivePage
+<PageTitle>MeshCore dashboard</PageTitle>
+@{
+    var now = View.Now;
+    var all = View.Data.Receptions;
+    var main = View.Routers.Where(r => r.Receptions.Count >= 5 && r.Health != Health.Unclear)
+        .OrderBy(r => r.Health is Health.Quiet or Health.Fading ? 0 : 1).ThenByDescending(r => r.RecentSnr).ToList();
+    var rest = View.Routers.Except(main).OrderByDescending(r => r.Receptions.Count).ToList();
+}
+<header>
+    <h1>MeshCore</h1>
+    <Link />
+</header>
+@if (Silence() is { } silence)
+{
+    <p class="notice"><strong>▲ Nothing heard for @Format.Span(silence).</strong>
+        Either the whole mesh is silent or this radio isn't receiving. When a single router is at fault, the others keep coming in.</p>
+}
+<section class="tiles">
+    <div><span>Last packet</span><strong>@(all.Count == 0 ? "None yet" : Format.Ago(now - all[^1].Time))</strong><small>@all.Count.ToString("N0") recorded in total</small></div>
+    <div><span>Packets, last hour</span><strong>@all.Count(r => r.Time > now.AddHours(-1))</strong><small>@HourNote()</small></div>
+    <div><span>Routers heard, last 24 h</span><strong>@View.Routers.Count(r => r.Health != Health.Unclear && r.Last.Time > now.AddDays(-1))</strong><small>directly, by this radio</small></div>
+    <div><span>Need a look</span><strong>@main.Count(r => r.Health is Health.Quiet or Health.Fading)</strong><small>routers fading or quiet</small></div>
+</section>
+
+<div class="cols">
+    <section class="card">
+        <h2>Routers I hear</h2>
+        <p class="sub">Strongest first, with any that need a look on top. Select one for details.</p>
+        @if (main.Count == 0) { <p class="empty">No routers heard often enough yet.</p> }
+        else { @Table(main) }
+        @if (rest.Count > 0)
+        {
+            <details class="table"><summary>Rarely heard or unclear (@rest.Count)</summary>@Table(rest)</details>
+        }
+    </section>
+
+    <section class="card">
+        <h2>Messages</h2>
+        @{
+            var names = View.Data.Messages.Select(m => m.Text.Channel).Distinct().Order().ToList();
+            var shown = View.Data.Messages.Where(m => _channel is null || m.Text.Channel == _channel).Reverse().Take(50).ToList();
+        }
+        @if (names.Count > 1)
+        {
+            <div class="choices" role="group" aria-label="Channel">
+                <button aria-pressed="@Pressed(_channel is null)" @onclick="() => _channel = null">All</button>
+                @foreach (var name in names)
+                {
+                    <button @key="name" aria-pressed="@Pressed(_channel == name)" @onclick="() => _channel = name">@name</button>
+                }
+            </div>
+        }
+        <div class="messages">
+            @if (shown.Count == 0) { <p class="empty">No readable messages yet.</p> }
+            @foreach (var m in shown)
+            {
+                <details class="message" @key="m.Copies[0]">
+                    <summary>
+                        <span class="meta"><b>@(m.Text.Sender.Length > 0 ? m.Text.Sender : "Unknown sender")</b> @m.Text.Channel · @Stamp(m.Copies[0].Time)</span>
+                        <span class="text">@m.Text.Text</span>
+                        <span class="meta">@Copies(m)</span>
+                    </summary>
+                    <ol>
+                        @foreach (var c in m.Copies)
+                        {
+                            <li>@Route(c.Packet) <span class="meta">@Format.Db(c.Snr) dB</span></li>
+                        }
+                    </ol>
+                </details>
+            }
+        </div>
+        @if (View.Data.UnreadableMessages > 0)
+        {
+            <p class="sub">@View.Data.UnreadableMessages more on channels this radio doesn't have.</p>
+        }
+    </section>
+</div>
+
+<section class="card">
+    <div class="row">
+        <h2>Packets received</h2>
+        <div class="choices" role="group" aria-label="Time range">
+            @foreach (var (label, range) in Ranges)
+            {
+                <button @key="label" aria-pressed="@Pressed(_range == range)" @onclick="() => _range = range">@label</button>
+            }
+        </div>
+    </div>
+    <p class="sub">Each repeated copy counts, because each one takes airtime.</p>
+    <TrafficChart View="View" Range="_range" />
+</section>
+@code {
+    private static readonly (string, TimeSpan)[] Ranges =
+        [("4 hours", TimeSpan.FromHours(4)), ("24 hours", TimeSpan.FromHours(24)), ("7 days", TimeSpan.FromDays(7))];
+
+    private TimeSpan _range = TimeSpan.FromHours(24);
+    private string? _channel;
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    private string Stamp(DateTimeOffset t) => t.ToString(t.Date == View.Now.Date ? "HH:mm" : "ddd HH:mm", CultureInfo.CurrentCulture);
+
+    private static string Copies(ChannelMessage m)
+    {
+        var fewest = m.Copies.Min(c => c.Packet.Hops);
+        var best = fewest switch { 0 => "heard straight from the sender", 1 => "1 hop at best", _ => $"{fewest} hops at best" };
+        return $"{m.Copies.Count} {(m.Copies.Count == 1 ? "copy" : "copies")}, {best}";
+    }
+
+    private string Route(Packet p) => p.Hops == 0 ? "Straight from the sender" : string.Join(" → ", p.PathIds().Select(View.NameOf));
+
+    private string HourNote()
+    {
+        var listened = View.ListeningTime(View.Now.AddHours(-1), View.Now);
+        return listened.TotalMinutes < 55
+            ? $"in {listened.TotalMinutes:0} min of listening"
+            : $"typically {View.TypicalPerHour:0}";
+    }
+
+    /// <summary>How long the radio has been connected yet deaf, if that is unusual for this mesh.</summary>
+    private TimeSpan? Silence()
+    {
+        if (Feed.Link.State != LinkState.Connected) return null;
+        var since = Feed.Link.Since;
+        if (View.Data.Receptions is { Count: > 0 } all && all[^1].Time > since) since = all[^1].Time;
+        var silent = View.Now - since;
+        return silent > TimeSpan.FromMinutes(20) && silent.TotalHours * View.TypicalPerHour > 40 ? silent : null;
+    }
+
+    private RenderFragment Table(List<RouterView> routers) => @<table class="routers">
+        <thead><tr><th>Router</th><th>Status</th><th class="num">Signal</th><th class="wide">Last 24 hours</th><th class="num">Heard</th><th class="num wide">Packets</th></tr></thead>
+        <tbody>
+            @foreach (var r in routers)
+            {
+                <tr @key="r.Id">
+                    <td><a href="router/@r.Id">@r.Name</a></td>
+                    <td data-tip="@r.Reason"><HealthMark Value="r.Health" /></td>
+                    <td class="num">@Format.Db(r.RecentSnr) dB</td>
+                    <td class="wide"><SignalChart Receptions="r.Receptions" From="View.Now.AddDays(-1)" To="View.Now" Count="24" Small Label="@($"Signal of {r.Name}, last 24 hours")" /></td>
+                    <td class="num">@Format.Ago(View.Now - r.Last.Time)</td>
+                    <td class="num wide">@r.Receptions.Count.ToString("N0")</td>
+                </tr>
+            }
+        </tbody>
+    </table>;
+}

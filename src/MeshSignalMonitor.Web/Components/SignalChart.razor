@@ -1,0 +1,78 @@
+@* Median signal per time slot, with the weakest-to-strongest range behind it. *@
+@{
+    var slots = Slots();
+    var width = 1.0 / Count;
+}
+<div class="chart @(Small ? "spark" : "")" role="img" aria-label="@Label">
+    @if (!Small)
+    {
+        for (var db = Low; db <= High; db += 5)
+        {
+            <div class="grid" style="bottom:@Format.Pct(Y(db))"><span>@(db > 0 ? "+" : db < 0 ? "\u2212" : "")@Math.Abs(db)</span></div>
+        }
+    }
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        @if (!Small)
+        {
+            foreach (var s in slots)
+            {
+                <rect class="band" x="@Format.Num(s.Index * 100 * width)" width="@Format.Num(100 * width)"
+                      y="@Format.Num(100 - 100 * Y(s.Max))" height="@Format.Num(100 * (Y(s.Max) - Y(s.Min)))" />
+            }
+        }
+        <path class="line" d="@Path(slots)" />
+    </svg>
+    @foreach (var s in slots.Where(s => !Small || s.Index == slots[^1].Index))
+    {
+        <i class="dot" style="left:@Format.Pct((s.Index + .5) * width);bottom:@Format.Pct(Y(s.Median))"></i>
+    }
+    @if (!Small)
+    {
+        foreach (var s in slots)
+        {
+            <div class="hit" style="left:@Format.Pct(s.Index * width);width:@Format.Pct(width)"
+                 data-tip="@($"{Format.Clock(From + s.Index * Slot, To - From)}\nTypical {Format.Db(s.Median)} dB\nRange {Format.Db(s.Min)} to {Format.Db(s.Max)} dB\n{s.Packets} packets")"></div>
+        }
+        for (var i = 0; i < 4; i++)
+        {
+            <span class="tick" style="left:@Format.Pct(i / 4.0)">@Format.Clock(From + i * (To - From) / 4, To - From)</span>
+        }
+    }
+</div>
+@code {
+    // One fixed scale everywhere, so that charts of different routers can be compared.
+    private const int Low = -15, High = 15;
+
+    [Parameter, EditorRequired] public IReadOnlyList<Reception> Receptions { get; set; } = [];
+    [Parameter, EditorRequired] public DateTimeOffset From { get; set; }
+    [Parameter, EditorRequired] public DateTimeOffset To { get; set; }
+    [Parameter] public int Count { get; set; } = 48;
+    [Parameter] public bool Small { get; set; }
+    [Parameter] public string Label { get; set; } = "Signal strength over time";
+
+    private sealed record SlotData(int Index, double Median, double Min, double Max, int Packets);
+    private TimeSpan Slot => (To - From) / Count;
+
+    private List<SlotData> Slots() => Receptions
+        .Where(r => r.Time >= From && r.Time < To)
+        .GroupBy(r => (int)((r.Time - From) / Slot))
+        .OrderBy(g => g.Key)
+        .Select(g => new SlotData(g.Key, MeshView.Median(g.Select(r => r.Snr)), g.Min(r => r.Snr), g.Max(r => r.Snr), g.Count()))
+        .ToList();
+
+    private static double Y(double db) => Math.Clamp((db - Low) / (High - Low), 0, 1);
+
+    // The line breaks where nothing was heard for a while, instead of inventing a trend.
+    private string Path(List<SlotData> slots)
+    {
+        var path = new System.Text.StringBuilder();
+        var last = int.MinValue / 2;
+        foreach (var s in slots)
+        {
+            path.Append(s.Index - last <= 3 ? 'L' : 'M')
+                .Append(Format.Num((s.Index + .5) * 100 / Count)).Append(' ').Append(Format.Num(100 - 100 * Y(s.Median)));
+            last = s.Index;
+        }
+        return path.ToString();
+    }
+}

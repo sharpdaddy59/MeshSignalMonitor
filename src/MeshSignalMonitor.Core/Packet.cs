@@ -30,6 +30,9 @@ public sealed record Packet(int RouteType, int PayloadType, int HashSize, int Ho
         return new Packet(route, type, hashSize, hops, raw.Slice(i, bytes).ToArray(), raw[(i + bytes)..].ToArray());
     }
 
+    /// <summary>The router IDs in the path, in order.</summary>
+    public IReadOnlyList<string> PathIds() => Path.Chunk(HashSize).Select(Convert.ToHexStringLower).ToList();
+
     /// <summary>The node described by an advert packet (signature is not verified).</summary>
     public Node? TryReadAdvert()
     {

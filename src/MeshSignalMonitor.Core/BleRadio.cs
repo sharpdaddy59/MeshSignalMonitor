@@ -18,8 +18,9 @@ public static class BleRadio
     private const int ChannelSlots = 40; // slots past the radio's limit just return an error
     private const byte PushLogRxData = 0x88;
 
+    /// <param name="listening">Called on connecting and whenever the radio proves it is still there.</param>
     /// <summary>Connects and records until the link drops (throws) or cancellation.</summary>
-    public static async Task RunAsync(string deviceName, Recorder recorder, CancellationToken stop)
+    public static async Task RunAsync(string deviceName, Recorder recorder, Action<string> listening, CancellationToken stop)
     {
         var paired = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true));
         var info = paired.FirstOrDefault(d => d.Name.Contains(deviceName, StringComparison.OrdinalIgnoreCase))
@@ -59,6 +60,8 @@ public static class BleRadio
             await SendAsync(rx, [CmdGetContacts]);
             Console.WriteLine($"Connected to {info.Name}. Listening; press Ctrl+C to stop.");
 
+            listening(info.Name);
+
             // The radio is busy until the contact list has been sent, which takes a while over Bluetooth.
             await Task.WhenAny(contactsDone.Task, Task.Delay(TimeSpan.FromMinutes(2), stop));
             stop.ThrowIfCancellationRequested();
@@ -69,6 +72,7 @@ public static class BleRadio
             }
             await Task.Delay(1000, stop);
             recorder.ChannelsLoaded();
+            listening(info.Name);
 
             while (true)
             {
@@ -82,6 +86,7 @@ public static class BleRadio
                 await Task.Delay(TimeSpan.FromSeconds(10), stop);
                 if (Interlocked.Read(ref lastFrame) < asked)
                     throw new IOException("Radio stopped responding.");
+                listening(info.Name);
             }
         }
         finally

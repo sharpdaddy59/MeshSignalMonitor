@@ -1,0 +1,88 @@
+@page "/router/{Id}"
+@inherits LivePage
+@{
+    var router = View.Routers.FirstOrDefault(r => r.Id == View.Resolve(Id));
+}
+<PageTitle>@(router?.Name ?? Id)</PageTitle>
+<header><h1><a href="/">MeshCore</a> / @(router?.Name ?? Id)</h1><Link /></header>
+@if (router is null)
+{
+    <p class="empty">This radio hasn't heard a router with ID @Id.</p>
+}
+else
+{
+    var to = View.Now;
+    var from = to - _range;
+    var heard = router.Receptions;
+    <p class="reason"><HealthMark Value="router.Health" />. @router.Reason</p>
+    <section class="tiles">
+        <div><span>Signal, last @Math.Min(heard.Count, RouterView.RecentCount) packets</span><strong>@Format.Db(router.RecentSnr) dB</strong><small>overall @Format.Db(MeshView.Median(heard.Select(r => r.Snr))) dB (SNR)</small></div>
+        <div><span>Received power</span><strong>@Format.Db(MeshView.Median(heard.Select(r => (double)r.Rssi))).Replace(".0", "") dBm</strong><small>typical RSSI</small></div>
+        <div><span>Last heard</span><strong>@Format.Ago(to - router.Last.Time)</strong><small>first heard @heard[0].Time.ToString("d MMM HH:mm")</small></div>
+        <div><span>Packets</span><strong>@heard.Count.ToString("N0")</strong><small>router ID @router.Id</small></div>
+    </section>
+    <section class="card">
+        <div class="row">
+            <h2>Signal over time</h2>
+            <div class="choices" role="group" aria-label="Time range">
+                @foreach (var (label, range) in Ranges)
+                {
+                    <button @key="label" aria-pressed="@(_range == range ? "true" : "false")" @onclick="() => _range = range">@label</button>
+                }
+            </div>
+        </div>
+        <p class="sub">SNR in dB, higher is better. The line is the typical packet; the shading spans weakest to strongest.</p>
+        <SignalChart Receptions="heard" From="from" To="to" />
+    </section>
+    <div class="cols even">
+        <section class="card">
+            <h2>Busiest hours</h2>
+            <p class="sub">Packets per hour of listening, by time of day.</p>
+            @{
+                var listened = View.ListeningByHour();
+                var rates = Enumerable.Range(0, 24).Select(h => listened[h] < .1 ? (double?)null : heard.Count(r => r.Time.Hour == h) / listened[h]).ToArray();
+                var top = Math.Max(1, rates.Max() ?? 0);
+                var step = Format.Step(top);
+                var scale = Math.Ceiling(top / step) * step;
+            }
+            <div class="chart hours" role="img" aria-label="Packets per hour of listening for each hour of the day">
+                @for (var n = 0; n <= scale; n += step) { <div class="grid" style="bottom:@Format.Pct(n / scale)"><span>@n</span></div> }
+                <div class="columns">
+                    @for (var h = 0; h < 24; h++)
+                    {
+                        <div class="column @(rates[h] is null ? "off" : "")" data-tip="@($"{h:00}:00 to {h:00}:59\n{(rates[h] is { } rate ? $"{rate:0.#} packets per hour" : "Not listened yet")}")">
+                            @if (rates[h] > 0) { <i class="k0" style="height:@Format.Pct(rates[h]!.Value / scale)"></i> }
+                        </div>
+                    }
+                </div>
+                @foreach (var h in new[] { 0, 6, 12, 18 }) { <span class="tick" style="left:@Format.Pct(h / 24.0)">@($"{h:00}:00")</span> }
+            </div>
+            <p class="sub"><i class="key off"></i> Not listened yet</p>
+        </section>
+        <section class="card">
+            <h2>Where its packets come from</h2>
+            <p class="sub">The hop just before this router.</p>
+            @{
+                var feeders = View.Feeders(router);
+                var most = feeders.Count == 0 ? 1 : feeders[0].Count;
+            }
+            @if (feeders.Count == 0) { <p class="empty">Only its own adverts so far.</p> }
+            <table class="bars">
+                @foreach (var (name, count) in feeders.Take(10))
+                {
+                    <tr><td>@(name ?? "The original sender")</td><td><i class="k0" style="width:@Format.Pct((double)count / most)"></i><span>@count</span></td></tr>
+                }
+            </table>
+            @if (feeders.Count > 10) { <p class="sub">and @(feeders.Count - 10) others</p> }
+        </section>
+    </div>
+    @if (router.ShortIdPackets > 0)
+    {
+        <p class="sub">@router.ShortIdPackets of these packets carried only a shortened router ID. They are counted here because this is the only router you hear that it fits.</p>
+    }
+}
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    private static readonly (string, TimeSpan)[] Ranges = [("4 hours", TimeSpan.FromHours(4)), ("24 hours", TimeSpan.FromHours(24)), ("7 days", TimeSpan.FromDays(7)), ("30 days", TimeSpan.FromDays(30))];
+    private TimeSpan _range = TimeSpan.FromHours(24);
+}

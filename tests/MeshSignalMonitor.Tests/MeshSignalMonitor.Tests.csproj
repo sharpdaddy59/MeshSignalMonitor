@@ -12,6 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
-    <ProjectReference Include="../../src/MeshSignalMonitor/MeshSignalMonitor.csproj" />
+    <ProjectReference Include="../../src/MeshSignalMonitor.Core/MeshSignalMonitor.Core.csproj" />
   </ItemGroup>
 </Project>

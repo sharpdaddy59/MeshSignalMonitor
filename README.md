@@ -11,6 +11,26 @@ Logs the signal strength of every router a MeshCore companion radio hears, over 
 
 Ctrl+C stops it and writes a final summary. Disconnect the MeshCore app from the radio first.
 
+## Dashboard
+
+    dashboard.cmd                  # logs like run.cmd and opens http://localhost:5080
+    dashboard.cmd --no-radio       # look at recorded data without connecting
+    dashboard.cmd --lan            # also reachable from other devices on the network (no password)
+
+Run either the console monitor or the dashboard, not both: they write the same files.
+`--device`, `--data`, `--port` and `--no-browser` are also accepted.
+
+| Status | Meaning |
+|---|---|
+| Learning | Fewer than 30 packets, so no idea yet what is normal |
+| Normal | Within 4 dB of its own usual signal, or better |
+| Fading | Last 10 packets at least 4 dB weaker than usual |
+| Quiet | At least 8 packets overdue, judged by its usual share of what arrived since |
+| Unclear | Only a short ID was sent, and it fits several routers |
+
+About half of all packets carry a 1-byte router ID. The dashboard counts them towards a router when it
+is the only one heard that fits. `routers.csv` keeps every ID exactly as received.
+
 ## Files in `data/`
 
 | File | Contents |
@@ -18,6 +38,7 @@ Ctrl+C stops it and writes a final summary. Disconnect the MeshCore app from the
 | `routers.csv` | Summary per router, over all runs |
 | `messages.csv` | Channel messages, one row each, with every path a copy arrived by |
 | `packets.csv` | Every packet received (time, SNR, RSSI, raw bytes) |
+| `listening.csv` | When the radio was connected (start, end) |
 | `nodes.tsv` | Names learned from the contact list and from adverts |
 
 To start fresh, move or rename the `data` folder while the monitor is stopped.

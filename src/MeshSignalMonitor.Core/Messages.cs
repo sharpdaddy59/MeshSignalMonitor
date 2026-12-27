@@ -53,19 +53,45 @@ public sealed class MessageLog
 {
     public const string Header = "first_heard,channel,sender,text,sent_time,copies,best_snr_db,paths";
 
-    private sealed record Copy(DateTimeOffset Time, double Snr, Packet Packet);
+    private sealed class Entry
+    {
+        public List<Reception> Copies { get; } = [];
+        public GroupText? Text { get; set; }
+        public bool Tried { get; set; }
+    }
 
-    private readonly Dictionary<string, List<Copy>> _messages = [];
+    private readonly Dictionary<string, Entry> _messages = [];
 
     /// <summary>Returns true for the first copy of a message.</summary>
-    public bool Add(DateTimeOffset time, double snr, Packet packet)
+    public bool Add(Reception reception)
     {
-        if (packet.PayloadType != 5) return false;
-        var key = Convert.ToHexString(packet.Payload); // identical in every repeated copy
-        var isNew = !_messages.TryGetValue(key, out var copies);
-        if (isNew) _messages[key] = copies = [];
-        copies!.Add(new Copy(time, snr, packet));
+        if (reception.Packet.PayloadType != 5) return false;
+        var key = Convert.ToHexString(reception.Packet.Payload); // identical in every repeated copy
+        var isNew = !_messages.TryGetValue(key, out var entry);
+        if (isNew) _messages[key] = entry = new Entry();
+        entry!.Copies.Add(reception);
         return isNew;
+    }
+
+    /// <summary>Gives unreadable messages another chance, after a channel was added.</summary>
+    public void Retry()
+    {
+        foreach (var entry in _messages.Values) entry.Tried = entry.Text is not null;
+    }
+
+    public int Count => _messages.Count;
+
+    /// <summary>The messages that can be read with these channels, oldest first.</summary>
+    public IReadOnlyList<ChannelMessage> Read(IReadOnlyCollection<Channel> channels)
+    {
+        foreach (var entry in _messages.Values.Where(e => !e.Tried))
+        {
+            entry.Text = GroupText.TryDecrypt(entry.Copies[0].Packet, channels);
+            entry.Tried = true;
+        }
+        return _messages.Values.Where(e => e.Text is not null)
+            .Select(e => new ChannelMessage(e.Text!, e.Copies.ToArray()))
+            .OrderBy(m => m.Copies[0].Time).ToList();
     }
 
     /// <summary>Messages on channels we hold no key for are left out.</summary>
@@ -73,9 +99,8 @@ public sealed class MessageLog
     {
         var inv = CultureInfo.InvariantCulture;
         var csv = new StringBuilder().AppendLine(Header);
-        foreach (var copies in _messages.Values.OrderBy(c => c[0].Time))
+        foreach (var (message, copies) in Read(channels))
         {
-            if (GroupText.TryDecrypt(copies[0].Packet, channels) is not { } message) continue;
             var paths = string.Join(" | ", copies.Select(c => string.Create(inv, $"{Route(c.Packet)} (SNR {c.Snr:0.00})")));
             csv.AppendLine(string.Join(',',
                 copies[0].Time.ToString("yyyy-MM-dd HH:mm:ss", inv),
@@ -88,5 +113,5 @@ public sealed class MessageLog
 
     private static string Route(Packet packet) => packet.Hops == 0
         ? "no hops"
-        : string.Join('>', packet.Path.Chunk(packet.HashSize).Select(Convert.ToHexStringLower));
+        : string.Join('>', packet.PathIds());
 }

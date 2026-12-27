@@ -85,8 +85,8 @@ public class Tests
     public void RepeatedCopiesBecomeOneMessageRow()
     {
         var log = new MessageLog();
-        Assert.True(log.Add(DateTimeOffset.Now, 1, Packet.TryParse(GroupPacket(Channel.Public, "Ann: hi", 0x87, 0x0e))!));
-        Assert.False(log.Add(DateTimeOffset.Now, 3, Packet.TryParse(GroupPacket(Channel.Public, "Ann: hi", 0x87, 0x0e, 0x5b, 0x0e))!));
+        Assert.True(log.Add(new Reception(DateTimeOffset.Now, "A", 1, -90, Packet.TryParse(GroupPacket(Channel.Public, "Ann: hi", 0x87, 0x0e))!)));
+        Assert.False(log.Add(new Reception(DateTimeOffset.Now, "A", 3, -90, Packet.TryParse(GroupPacket(Channel.Public, "Ann: hi", 0x87, 0x0e, 0x5b, 0x0e))!)));
 
         var rows = log.ToCsv([Channel.Public]).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(2, rows.Length);
