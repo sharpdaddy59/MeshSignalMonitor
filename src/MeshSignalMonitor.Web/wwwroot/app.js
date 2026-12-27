@@ -11,3 +11,37 @@ document.addEventListener('pointermove', e => {
     tip.style.top = `${y}px`;
 });
 document.addEventListener('pointerleave', () => tip.hidden = true);
+
+// The message list follows the newest message, unless the reader has scrolled up.
+let list, newest, following = true;
+const isList = el => el.classList?.contains('messages');
+const atBottom = el => el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+document.addEventListener('scroll', e => { if (isList(e.target)) following = atBottom(e.target); }, true);
+document.addEventListener('toggle', e => { // opening a message must not make it jump away later
+    const parent = e.target.closest?.('.messages');
+    if (parent) following = atBottom(parent);
+}, true);
+function follow() {
+    const current = document.querySelector('.messages');
+    const last = current?.querySelector(':scope > details:last-of-type');
+    if (current !== list) following = true; // first shown, or another channel chosen
+    if (current && following && (current !== list || last !== newest)) current.scrollTop = current.scrollHeight;
+    list = current;
+    newest = last;
+}
+new MutationObserver(follow).observe(document.body, { childList: true, subtree: true });
+follow();
+
+// The tab title follows the page heading.
+new MutationObserver(() => {
+    const heading = document.querySelector('h1')?.textContent;
+    if (heading && document.title !== heading) document.title = heading;
+}).observe(document.body, { childList: true, subtree: true, characterData: true });
+
+// Blazor reveals this element when the page can no longer update. Reload, but never in a loop.
+new MutationObserver(() => {
+    if (document.getElementById('blazor-error-ui')?.style.display !== 'block') return;
+    if (Date.now() - (sessionStorage.recovered ?? 0) < 30000) return;
+    sessionStorage.recovered = Date.now();
+    location.reload();
+}).observe(document.body, { attributes: true, attributeFilter: ['style'], subtree: true });

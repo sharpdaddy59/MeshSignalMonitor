@@ -43,6 +43,17 @@ public class MeshViewTests
     }
 
     [Fact]
+    public void SeveralPagesCanLookUpNamesAtOnce()
+    {
+        var nodes = Enumerable.Range(0, 2000).Select(i => new Node($"{i:x4}ff", NodeType.Repeater, $"R{i}")).ToArray();
+        for (var round = 0; round < 10; round++)
+        {
+            var view = View([Heard(0, "9a74")], nodes);
+            Parallel.For(0, 4000, i => Assert.Equal($"R{i % 2000}", view.NameOf($"{i % 2000:x4}")));
+        }
+    }
+
+    [Fact]
     public void FewPacketsMeansStillLearning() =>
         Assert.Equal(Health.Learning, View(Many(0, 10, "9a74")).Routers[0].Health);
 

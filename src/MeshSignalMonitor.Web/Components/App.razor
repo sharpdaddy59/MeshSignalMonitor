@@ -6,10 +6,13 @@
     <base href="/" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="icon" href="data:," />
-    <HeadOutlet @rendermode="InteractiveServer" />
+    @* Not a HeadOutlet: browser add-ons that touch the title would break the live connection. See app.js. *@
+    <title>MeshCore</title>
 </head>
 <body>
-    <Routes @rendermode="InteractiveServer" />
+    @* No prerendering, so buttons never show before they work. *@
+    <Routes @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+    <div id="blazor-error-ui" role="alert">The page stopped updating. <a href="">Reload</a></div>
     <div id="tip" role="tooltip" hidden></div>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["app.js"]"></script>

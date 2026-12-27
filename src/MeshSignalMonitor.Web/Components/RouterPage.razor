@@ -3,7 +3,6 @@
 @{
     var router = View.Routers.FirstOrDefault(r => r.Id == View.Resolve(Id));
 }
-<PageTitle>@(router?.Name ?? Id)</PageTitle>
 <header><h1><a href="/">MeshCore</a> / @(router?.Name ?? Id)</h1><Link /></header>
 @if (router is null)
 {

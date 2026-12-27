@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace MeshSignalMonitor;
 
 public enum Health { Learning, Normal, Fading, Quiet, Unclear }
@@ -20,7 +22,7 @@ public sealed class MeshView
     private const double MissedPackets = 8;
 
     private readonly Dictionary<string, string> _longIds;
-    private readonly Dictionary<string, string> _names = [];
+    private readonly ConcurrentDictionary<string, string> _names = []; // filled by every open page at once
 
     public Snapshot Data { get; }
     public DateTimeOffset Now { get; }
