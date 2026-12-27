@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 
 namespace MeshSignalMonitor.Tests;
@@ -54,6 +55,43 @@ public class Tests
 
     [Fact]
     public void FormulaNamesAreDefused() => Assert.Equal("\"'=1+1\"", Summary.Field("=1+1"));
+
+    private static byte[] GroupPacket(Channel channel, string text, params byte[] path)
+    {
+        var plain = new byte[(5 + Encoding.UTF8.GetByteCount(text) + 15) / 16 * 16];
+        BitConverter.TryWriteBytes(plain, 1_800_000_000u);
+        Encoding.UTF8.GetBytes(text, plain.AsSpan(5));
+        using var aes = Aes.Create();
+        aes.Key = channel.Key;
+        var cipher = aes.EncryptEcb(plain, PaddingMode.None);
+        var macKey = new byte[32];
+        channel.Key.CopyTo(macKey, 0);
+        return [0x15, (byte)(0x40 | path.Length / 2), .. path, channel.Hash, .. HMACSHA256.HashData(macKey, cipher)[..2], .. cipher];
+    }
+
+    [Fact]
+    public void PublicChannelHashMatchesTheApp() => Assert.Equal(0x11, Channel.Public.Hash);
+
+    [Fact]
+    public void GroupMessageIsDecryptedOnlyWithTheRightKey()
+    {
+        var packet = Packet.TryParse(GroupPacket(Channel.Public, "Ann: hello: there"))!;
+        var message = GroupText.TryDecrypt(packet, [Channel.Public])!;
+        Assert.Equal(("Public", "Ann", "hello: there"), (message.Channel, message.Sender, message.Text));
+        Assert.Null(GroupText.TryDecrypt(packet, [new Channel("other", new byte[16])]));
+    }
+
+    [Fact]
+    public void RepeatedCopiesBecomeOneMessageRow()
+    {
+        var log = new MessageLog();
+        Assert.True(log.Add(DateTimeOffset.Now, 1, Packet.TryParse(GroupPacket(Channel.Public, "Ann: hi", 0x87, 0x0e))!));
+        Assert.False(log.Add(DateTimeOffset.Now, 3, Packet.TryParse(GroupPacket(Channel.Public, "Ann: hi", 0x87, 0x0e, 0x5b, 0x0e))!));
+
+        var rows = log.ToCsv([Channel.Public]).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, rows.Length);
+        Assert.EndsWith(",2,3.00,\"870e (SNR 1.00) | 870e>5b0e (SNR 3.00)\"", rows[1]);
+    }
 
     [Fact]
     public void SummarySurvivesRestart()

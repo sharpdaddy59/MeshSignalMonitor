@@ -12,16 +12,21 @@ public sealed class Recorder : IDisposable
     private readonly StreamWriter _log;
     private readonly string _nodesPath;
     private bool _nodesChanged;
+    private readonly MessageLog _messages = new();
+    private readonly Dictionary<int, Channel> _channels = new() { [-1] = Channel.Public };
+    private readonly string? _messagesPath;
+    private bool _channelsLoaded, _replaying = true;
 
     public string SummaryPath { get; }
     public int Packets { get; private set; }
 
-    public Recorder(string folder)
+    public Recorder(string folder, bool messages = true)
     {
         Directory.CreateDirectory(folder);
         var logPath = Path.Combine(folder, "packets.csv");
         _nodesPath = Path.Combine(folder, "nodes.tsv");
         SummaryPath = Path.Combine(folder, "routers.csv");
+        if (messages) _messagesPath = Path.Combine(folder, "messages.csv");
 
         if (File.Exists(_nodesPath))
             foreach (var parts in File.ReadLines(_nodesPath).Select(l => l.Split('\t', 3)))
@@ -38,6 +43,7 @@ public sealed class Recorder : IDisposable
                     && parts[3].Length % 2 == 0 && parts[3].All(char.IsAsciiHexDigit))
                     Apply(time, snr, rssi, Convert.FromHexString(parts[3]));
 
+        _replaying = false;
         var isNew = !File.Exists(logPath);
         _log = new StreamWriter(new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
         if (isNew) _log.WriteLine("time,snr_db,rssi_dbm,raw_hex");
@@ -61,9 +67,35 @@ public sealed class Recorder : IDisposable
         lock (_gate) LearnUnlocked(node);
     }
 
+    /// <summary>A channel slot read from the radio; an unused slot has no name.</summary>
+    public void SetChannel(int index, string name, byte[] key)
+    {
+        lock (_gate)
+        {
+            if (name.Length == 0) _channels.Remove(index);
+            else _channels[index] = new Channel(Clean(name), key);
+        }
+    }
+
+    /// <summary>
+    /// messages.csv is rebuilt from scratch, so it is left alone until the radio's channels are known.
+    /// </summary>
+    public void ChannelsLoaded()
+    {
+        lock (_gate)
+        {
+            _channelsLoaded = true;
+            Console.WriteLine($"Channels: {string.Join(", ", _channels.Values.Select(c => c.Name).Distinct())}");
+        }
+        Save();
+    }
+
+    /// <summary>Text from strangers must not carry line breaks or terminal escape codes.</summary>
+    private static string Clean(string text) => string.Concat(text.Select(c => char.IsControl(c) ? ' ' : c));
+
     private void LearnUnlocked(Node node)
     {
-        node = node with { Name = node.Name.ReplaceLineEndings(" ").Replace('\t', ' ') };
+        node = node with { Name = Clean(node.Name) };
         if (node.Name.Length == 0 || (_nodes.TryGetValue(node.PublicKey, out var old) && old == node)) return;
         _nodes[node.PublicKey] = node;
         _nodesChanged = true;
@@ -74,6 +106,9 @@ public sealed class Recorder : IDisposable
         Packets++;
         if (Packet.TryParse(raw) is not { } packet) return null;
         if (packet.TryReadAdvert() is { } node) LearnUnlocked(node);
+        if (_messagesPath is not null && _messages.Add(time, snr, packet) && !_replaying
+            && GroupText.TryDecrypt(packet, _channels.Values) is { } message)
+            Console.WriteLine($"{time:HH:mm:ss}  [{message.Channel}] {Clean(message.Sender)}: {Clean(message.Text)}");
         if (packet.Transmitter() is not { } id) return null;
         if (!_stats.TryGetValue(id, out var stats)) _stats[id] = stats = new RouterStats();
         stats.Add(time, snr, rssi);
@@ -90,6 +125,8 @@ public sealed class Recorder : IDisposable
                 _nodesChanged = false;
             }
             Replace(SummaryPath, Summary.ToCsv(_stats, _nodes.Values), bom: true); // BOM so Excel reads emoji names
+            if (_messagesPath is not null && _channelsLoaded)
+                Replace(_messagesPath, _messages.ToCsv(_channels.Values.DistinctBy(c => Convert.ToHexString(c.Key)).ToList()), bom: true);
             Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {Packets} packets logged, {_stats.Count} routers heard. Summary updated.");
         }
     }

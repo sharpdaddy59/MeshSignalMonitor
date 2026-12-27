@@ -13,8 +13,9 @@ public static class BleRadio
     private static readonly Guid Write = new("6E400002-B5A3-F393-E0A9-E50E24DCCA9E");
     private static readonly Guid Notify = new("6E400003-B5A3-F393-E0A9-E50E24DCCA9E");
 
-    private const byte CmdAppStart = 1, CmdGetContacts = 4, CmdGetDeviceTime = 5;
-    private const byte RespContact = 3, RespEndOfContacts = 4;
+    private const byte CmdAppStart = 1, CmdGetContacts = 4, CmdGetDeviceTime = 5, CmdGetChannel = 31;
+    private const byte RespContact = 3, RespEndOfContacts = 4, RespChannelInfo = 18;
+    private const int ChannelSlots = 40; // slots past the radio's limit just return an error
     private const byte PushLogRxData = 0x88;
 
     /// <summary>Connects and records until the link drops (throws) or cancellation.</summary>
@@ -34,10 +35,16 @@ public static class BleRadio
         var rx = await CharacteristicAsync(service, Write);
 
         long lastFrame = Environment.TickCount64;
+        var contactsDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnFrame(GattCharacteristic sender, GattValueChangedEventArgs args)
         {
             Interlocked.Exchange(ref lastFrame, Environment.TickCount64);
-            try { Handle(args.CharacteristicValue.ToArray(), recorder); }
+            try
+            {
+                var frame = args.CharacteristicValue.ToArray();
+                Handle(frame, recorder);
+                if (frame is [RespEndOfContacts, ..]) contactsDone.TrySetResult();
+            }
             catch (Exception e) { Console.WriteLine($"Error handling a frame: {e.Message}"); }
         }
 
@@ -51,6 +58,17 @@ public static class BleRadio
             await Task.Delay(1000, stop);
             await SendAsync(rx, [CmdGetContacts]);
             Console.WriteLine($"Connected to {info.Name}. Listening; press Ctrl+C to stop.");
+
+            // The radio is busy until the contact list has been sent, which takes a while over Bluetooth.
+            await Task.WhenAny(contactsDone.Task, Task.Delay(TimeSpan.FromMinutes(2), stop));
+            stop.ThrowIfCancellationRequested();
+            for (byte slot = 0; slot < ChannelSlots; slot++)
+            {
+                await SendAsync(rx, [CmdGetChannel, slot]);
+                await Task.Delay(100, stop);
+            }
+            await Task.Delay(1000, stop);
+            recorder.ChannelsLoaded();
 
             while (true)
             {
@@ -87,6 +105,13 @@ public static class BleRadio
                 var end = name.IndexOf((byte)0);
                 recorder.Learn(new Node(Convert.ToHexStringLower(frame, 1, 32), (NodeType)frame[33],
                     Encoding.UTF8.GetString(end < 0 ? name : name[..end])));
+                break;
+
+            // code, slot, name[32], key[16]
+            case RespChannelInfo when frame.Length >= 50:
+                var label = frame.AsSpan(2, 32);
+                var length = label.IndexOf((byte)0);
+                recorder.SetChannel(frame[1], Encoding.UTF8.GetString(length < 0 ? label : label[..length]), frame[34..50]);
                 break;
 
             case RespEndOfContacts:
