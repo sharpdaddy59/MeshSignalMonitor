@@ -1,33 +1,47 @@
 # MeshSignalMonitor
 
-Logs the signal strength of every router a MeshCore companion radio hears, over Bluetooth.
+See what your [MeshCore](https://github.com/meshcore-dev/MeshCore) companion radio hears. This Windows app
+connects to one or more radios over Bluetooth, logs every packet they receive, and shows it on a local
+web dashboard:
 
-## Run
+- **Router health:** signal strength of each router, judged against its own normal
+- **Messages** on Public and your radio's other channels, with every path a copy took to reach you
+- **Traffic** over time, by packet type
+- **Radio comparison:** what one radio hears and another misses
 
-    run.cmd                        # radio KBBM7257, summary every 5 minutes
-    run.cmd --minutes 1
-    run.cmd --device T114          # any part of a paired device's Bluetooth name
-    run.cmd --no-messages          # signal logging only
+It only listens: it never transmits on the mesh or changes your radio's settings.
 
-Ctrl+C stops it and writes a final summary. Disconnect the MeshCore app from the radio first.
+## Requirements
+
+- Windows 10 (version 2004) or later, with Bluetooth
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- A MeshCore radio with Bluetooth companion firmware, paired in Windows Bluetooth settings
+
+Disconnect the MeshCore app from the radio first, since a radio accepts one connection at a time.
 
 ## Dashboard
 
-    dashboard.cmd                  # logs like run.cmd and opens http://localhost:5080
+    dashboard.cmd                  # starts logging and opens http://localhost:5080
     dashboard.cmd --no-radio       # look at recorded data without connecting
     dashboard.cmd --lan            # also reachable from other devices on the network (no password)
+
+Open **Radios**, scan, and connect yours. The app starts out looking for the author's radio, KBBM7257;
+disconnect that entry there, and it won't be tried again.
+
+Closing the browser doesn't stop the logging. Ctrl+C in the console window does.
 
 ### Several radios
 
 The **Radios** page scans for MeshCore radios and connects or disconnects them. Radios that were connected
-are connected again at the next start. A new radio must first be paired in Windows Bluetooth settings.
+are connected again at the next start.
 
 With two or more, the main page shows each router's signal at every radio, and compares the radios over
 the time they were all listening. A transmission counts as shared when both received exactly the same
 packet by the same path. With `--lan`, anyone on the network can also connect and disconnect radios.
 
-Run either the console monitor or the dashboard, not both: they write the same files.
 `--device`, `--data`, `--port` and `--no-browser` are also accepted.
+
+### Router status
 
 | Status | Meaning |
 |---|---|
@@ -37,13 +51,22 @@ Run either the console monitor or the dashboard, not both: they write the same f
 | Quiet | At least 8 packets overdue, judged by its usual share of what arrived since |
 | Unclear | Only a short ID was sent, and it fits several routers |
 
-About half of all packets carry a 1-byte router ID. The dashboard counts them towards a router when it
+Many packets carry only a 1-byte router ID. The dashboard counts them towards a router when it
 is the only one heard that fits. `routers.csv` keeps every ID exactly as received.
+
+## Console only
+
+    run.cmd --device MyRadio       # full radio name; summary every 5 minutes
+    run.cmd --minutes 1
+    run.cmd --no-messages          # signal logging only
+
+Logs one radio to the same files, without the web page. Ctrl+C stops it and writes a final summary.
+Run either this or the dashboard, not both.
 
 ## Files in `data/`
 
-The first radio (KBBM7257) uses `data/` itself. Others have the same files in `data/radios/<name>/`,
-for `run.cmd --device` too. `radios.json` lists the radios in use.
+Each radio has its own files in `data/radios/<name>/`, except KBBM7257, which uses `data/` itself.
+`radios.json` lists the radios in use. The folder is ignored by git, as it holds other people's messages.
 
 | File | Contents |
 |---|---|
@@ -53,7 +76,7 @@ for `run.cmd --device` too. `radios.json` lists the radios in use.
 | `listening.csv` | When the radio was connected (start, end) |
 | `nodes.tsv` | Names learned from the contact list and from adverts |
 
-To start fresh, move or rename the `data` folder while the monitor is stopped.
+To start fresh, move or rename the `data` folder while everything is stopped.
 
 ## Messages
 
@@ -68,3 +91,13 @@ Sender names are unverified, and `sent_time` comes from the sender's clock.
   Direct-routed packets are logged but not counted.
 - Packets too weak to decode never appear, so averages for marginal routers are optimistic.
 - Nothing is recorded while the monitor is stopped or disconnected.
+
+## Development
+
+    dotnet test
+
+| Project | Contents |
+|---|---|
+| `MeshSignalMonitor.Core` | Bluetooth, packet decoding, recording and analysis |
+| `MeshSignalMonitor.Web` | Blazor dashboard |
+| `MeshSignalMonitor` | Console monitor |
