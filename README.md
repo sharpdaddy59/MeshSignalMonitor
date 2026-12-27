@@ -101,3 +101,7 @@ Sender names are unverified, and `sent_time` comes from the sender's clock.
 | `MeshSignalMonitor.Core` | Bluetooth, packet decoding, recording and analysis |
 | `MeshSignalMonitor.Web` | Blazor dashboard |
 | `MeshSignalMonitor` | Console monitor |
+
+## License
+
+[MIT](LICENSE)
