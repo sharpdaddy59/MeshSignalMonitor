@@ -102,7 +102,8 @@ public sealed class Recorder : IDisposable
         {
             var messages = _messages.Read(ChannelList());
             return new Snapshot(_receptions.ToArray(), _nodes.Values.ToArray(), messages,
-                _messages.Count - messages.Count, _listening.ToArray());
+                _messages.Count - messages.Count, _listening.ToArray(),
+                _channels.OrderBy(c => c.Key).Select(c => c.Value.Name).Distinct().ToList());
         }
     }
 

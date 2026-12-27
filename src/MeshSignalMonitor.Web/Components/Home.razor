@@ -38,21 +38,17 @@
     <section class="card">
         <h2>Messages</h2>
         @{
-            var names = View.Data.Messages.Select(m => m.Text.Channel).Distinct().Order().ToList();
             var shown = View.Data.Messages.Where(m => _channel is null || m.Text.Channel == _channel).TakeLast(200).ToList();
         }
-        @if (names.Count > 1)
-        {
-            <div class="choices" role="group" aria-label="Channel">
-                <button aria-pressed="@Pressed(_channel is null)" @onclick="() => _channel = null">All</button>
-                @foreach (var name in names)
-                {
-                    <button @key="name" aria-pressed="@Pressed(_channel == name)" @onclick="() => _channel = name">@name</button>
-                }
-            </div>
-        }
+        <div class="choices" role="group" aria-label="Channel">
+            <button aria-pressed="@Pressed(_channel is null)" @onclick="() => _channel = null">All</button>
+            @foreach (var name in View.Data.Channels)
+            {
+                <button @key="name" aria-pressed="@Pressed(_channel == name)" @onclick="() => _channel = name">@name</button>
+            }
+        </div>
         <div class="messages" @key="@("messages " + _channel)" tabindex="0" role="log" aria-label="Messages, newest last">
-            @if (shown.Count == 0) { <p class="empty">No readable messages yet.</p> }
+            @if (shown.Count == 0) { <p class="empty">@(_channel is null ? "No readable messages yet." : $"No messages on {_channel} yet.")</p> }
             @foreach (var m in shown)
             {
                 <details class="message" @key="m.Copies[0]">

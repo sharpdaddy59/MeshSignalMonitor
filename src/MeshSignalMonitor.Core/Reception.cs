@@ -26,4 +26,5 @@ public sealed record Snapshot(
     IReadOnlyCollection<Node> Nodes,
     IReadOnlyList<ChannelMessage> Messages,
     int UnreadableMessages,
-    IReadOnlyList<Listening> Listening);
+    IReadOnlyList<Listening> Listening,
+    IReadOnlyList<string> Channels);

@@ -10,7 +10,7 @@ public class MeshViewTests
     private static MeshView View(IEnumerable<Reception> heard, params Node[] nodes)
     {
         var list = heard.OrderBy(r => r.Time).ToList();
-        return new MeshView(new Snapshot(list, nodes, [], 0, [new Listening(Start, list[^1].Time)]), list[^1].Time);
+        return new MeshView(new Snapshot(list, nodes, [], 0, [new Listening(Start, list[^1].Time)], []), list[^1].Time);
     }
 
     private static IEnumerable<Reception> Many(int from, int count, string router, double snr = 5) =>
@@ -76,9 +76,20 @@ public class MeshViewTests
     [Fact]
     public void ListeningIsSplitByHourOfDay()
     {
-        var data = new Snapshot([], [], [], 0, [new Listening(Start.AddMinutes(30), Start.AddMinutes(90))]);
+        var data = new Snapshot([], [], [], 0, [new Listening(Start.AddMinutes(30), Start.AddMinutes(90))], []);
         var hours = new MeshView(data, Start.AddHours(2)).ListeningByHour();
         Assert.Equal((0.5, 0.5, 1.0), (hours[8], hours[9], hours.Sum()));
+    }
+
+    [Fact]
+    public void ChannelsAreListedBeforeTheyHaveMessages()
+    {
+        using var recorder = new Recorder(Directory.CreateTempSubdirectory("msm-test-").FullName);
+        Assert.Equal(["Public"], recorder.Snapshot().Channels);
+        recorder.SetChannel(0, "Public", Channel.Public.Key);
+        recorder.SetChannel(1, "#wardriving", new byte[16]);
+        recorder.SetChannel(2, "", new byte[16]);
+        Assert.Equal(["Public", "#wardriving"], recorder.Snapshot().Channels);
     }
 
     [Fact]
