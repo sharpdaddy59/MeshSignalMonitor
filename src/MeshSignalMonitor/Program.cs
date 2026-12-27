@@ -1,6 +1,6 @@
 using MeshSignalMonitor;
 
-var device = "KBBM7257";
+string? device = null;
 var folder = Path.Combine(Environment.CurrentDirectory, "data");
 var interval = TimeSpan.FromMinutes(5);
 var messages = !args.Contains("--no-messages");
@@ -27,6 +27,14 @@ Recorder recorder;
 try
 {
     var store = new RadioStore(folder);
+    if (device is null && store.Radios is [var only]) device = only.Name;
+    if (device is null)
+    {
+        var names = store.Radios.Count > 0 ? store.Radios.Select(r => r.Name) : await RadioScanner.PairedAsync();
+        Console.WriteLine("Choose a radio with --device <name>.");
+        Console.WriteLine(names.Any() ? $"Available: {string.Join(", ", names)}" : "None found. Pair one in Windows Bluetooth settings first.");
+        return 1;
+    }
     var radio = store.GetOrAdd(device);
     folder = store.FolderOf(radio);
     recorder = new Recorder(folder, radio.Name, messages);

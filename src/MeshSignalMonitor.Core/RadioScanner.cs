@@ -22,6 +22,11 @@ public static class RadioScanner
         devices.FirstOrDefault(d => ShortName(name(d)).Equals(ShortName(wanted), StringComparison.OrdinalIgnoreCase))
         ?? devices.FirstOrDefault(d => name(d).Contains(wanted, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Names of the MeshCore radios paired with this PC, whether or not they are in range.</summary>
+    public static async Task<IReadOnlySet<string>> PairedAsync() =>
+        (await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true)))
+            .Where(d => d.Name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)).Select(d => ShortName(d.Name)).ToHashSet();
+
     public static async Task<IReadOnlyList<FoundRadio>> ScanAsync(TimeSpan duration)
     {
         var seen = new ConcurrentDictionary<ulong, (string Name, int Strength, bool Uart)>();
@@ -40,13 +45,12 @@ public static class RadioScanner
             throw new IOException("Windows could not scan. Is Bluetooth turned on?");
         watcher.Stop();
 
-        var paired = (await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true)))
-            .Select(d => d.Name).Where(n => n.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        var paired = await PairedAsync();
 
         // Other gadgets use the same UART service, so the name has to fit as well.
         var found = seen.Values.Where(s => s.Uart && s.Name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
-            .Select(s => new FoundRadio(ShortName(s.Name), s.Strength, paired.Contains(s.Name))).ToList();
-        found.AddRange(paired.Select(ShortName).Where(n => found.All(f => f.Name != n)).Select(n => new FoundRadio(n, null, true)));
+            .Select(s => new FoundRadio(ShortName(s.Name), s.Strength, paired.Contains(ShortName(s.Name)))).ToList();
+        found.AddRange(paired.Where(n => found.All(f => f.Name != n)).Select(n => new FoundRadio(n, null, true)));
         return found.OrderByDescending(f => f.Strength ?? int.MinValue).ToList();
     }
 }

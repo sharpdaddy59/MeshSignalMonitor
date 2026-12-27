@@ -25,8 +25,7 @@ Disconnect the MeshCore app from the radio first, since a radio accepts one conn
     dashboard.cmd --no-radio       # look at recorded data without connecting
     dashboard.cmd --lan            # also reachable from other devices on the network (no password)
 
-Open **Radios**, scan, and connect yours. The app starts out looking for the author's radio, KBBM7257;
-disconnect that entry there, and it won't be tried again.
+The first time, it opens the **Radios** page: scan, then connect yours.
 
 Closing the browser doesn't stop the logging. Ctrl+C in the console window does.
 
@@ -57,6 +56,7 @@ is the only one heard that fits. `routers.csv` keeps every ID exactly as receive
 ## Console only
 
     run.cmd --device MyRadio       # full radio name; summary every 5 minutes
+    run.cmd                        # the same, once there is only one radio to choose from
     run.cmd --minutes 1
     run.cmd --no-messages          # signal logging only
 
@@ -65,8 +65,8 @@ Run either this or the dashboard, not both.
 
 ## Files in `data/`
 
-Each radio has its own files in `data/radios/<name>/`, except KBBM7257, which uses `data/` itself.
-`radios.json` lists the radios in use. The folder is ignored by git, as it holds other people's messages.
+Each radio has its own files in `data/radios/<name>/`. `radios.json` lists the radios and their folders.
+The `data` folder is ignored by git, as it holds other people's messages.
 
 | File | Contents |
 |---|---|

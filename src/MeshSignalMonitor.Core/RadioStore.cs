@@ -9,8 +9,6 @@ public sealed record KnownRadio(string Name, string Folder, bool Connect);
 /// <summary>Remembers the radios in use. Each has its own files, since each hears a different mesh.</summary>
 public sealed class RadioStore
 {
-    public const string FirstRadio = "KBBM7257"; // its files sit in the data folder itself, from before there were others
-
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private readonly string _path;
     private List<KnownRadio> _radios;
@@ -25,7 +23,7 @@ public sealed class RadioStore
         _path = Path.Combine(dataFolder, "radios.json");
         _radios = File.Exists(_path)
             ? JsonSerializer.Deserialize<List<KnownRadio>>(File.ReadAllText(_path)) ?? []
-            : [new KnownRadio(FirstRadio, ".", true)];
+            : [];
     }
 
     public string FolderOf(KnownRadio radio) => Path.GetFullPath(Path.Combine(DataFolder, radio.Folder));

@@ -6,6 +6,7 @@
 <section class="card">
     <h2>My radios</h2>
     <p class="sub">Several can be connected at once. Each keeps its own records, which stay when you disconnect it.</p>
+    @if (Feed.Picture.Radios.Count == 0) { <p class="empty">None yet. Scan below to find yours.</p> }
     <table class="radios">
         @foreach (var r in Feed.Picture.Radios)
         {

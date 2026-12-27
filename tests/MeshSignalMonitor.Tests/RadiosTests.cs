@@ -72,18 +72,27 @@ public class RadiosTests
     }
 
     [Fact]
+    public void RecordedFolderIsKeptEvenWhenItIsTheDataFolderItself()
+    {
+        var folder = Directory.CreateTempSubdirectory("msm-test-").FullName;
+        File.WriteAllText(Path.Combine(folder, "radios.json"), """[{"Name":"First","Folder":".","Connect":true}]""");
+        var store = new RadioStore(folder);
+        Assert.Equal(Path.GetFullPath(folder), store.FolderOf(store.GetOrAdd("First")).TrimEnd('\\'));
+    }
+
+    [Fact]
     public void StoreKeepsRadiosApartAndRemembersThem()
     {
         var folder = Directory.CreateTempSubdirectory("msm-test-").FullName;
         var store = new RadioStore(folder);
-        Assert.Equal(Path.GetFullPath(folder).TrimEnd('\\'), store.FolderOf(store.GetOrAdd("MeshCore-KBBM7257")).TrimEnd('\\'));
-        Assert.Equal("radios/Cardputer2", store.GetOrAdd("Cardputer2").Folder);
+        Assert.Empty(store.Radios);
+        Assert.Equal("radios/Cardputer2", store.GetOrAdd("MeshCore-Cardputer2").Folder);
         Assert.Equal("radios/______evil", store.GetOrAdd("../../evil").Folder);
         Assert.Equal("radios/______evil-2", store.GetOrAdd("..\\..\\evil").Folder);
         store.SetConnect("Cardputer2", true);
 
         var again = new RadioStore(folder);
-        Assert.Equal(4, again.Radios.Count);
+        Assert.Equal(3, again.Radios.Count);
         Assert.True(again.GetOrAdd("cardputer2").Connect);
     }
 }
