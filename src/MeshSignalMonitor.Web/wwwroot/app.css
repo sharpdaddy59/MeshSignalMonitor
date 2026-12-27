@@ -78,9 +78,21 @@ button:hover { color: var(--ink); } button[aria-pressed=true] { color: var(--ink
 .bars td:last-child { display: flex; align-items: center; gap: 8px; padding-right: 40px; }
 .bars i { height: 14px; border-radius: 0 4px 4px 0; min-width: 2px; } .bars span { font-variant-numeric: tabular-nums; }
 
+.scroll { overflow-x: auto; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; }
+.pick { margin-top: 12px; }
+button:disabled { opacity: .5; cursor: default; }
+.radios td { padding: 10px 0; } .radios .meta { margin-left: 0; }
+.snr { display: inline-block; min-width: 66px; font-variant-numeric: tabular-nums; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 10px 0 18px; }
+.facts span, .facts small { color: var(--ink2); font-size: 13px; display: block; } .facts strong { font-size: 20px; font-weight: 600; }
+.meter { display: grid; grid-template-columns: 44px minmax(40px, 180px) auto; align-items: center; gap: 8px; }
+.meter div { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--k0) 20%, transparent); } .meter i { display: block; height: 100%; border-radius: 4px; }
+.meter b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
 #tip { position: fixed; z-index: 9; max-width: 320px; white-space: pre-line; pointer-events: none; background: var(--ink); color: var(--page); padding: 6px 10px; border-radius: 6px; font-size: 13px; }
 #blazor-error-ui { display: none; position: fixed; inset: auto 0 0; z-index: 10; padding: 12px 20px; background: var(--surface); border-top: 2px solid var(--critical); }
 @media (max-width: 900px) {
     .cols, .cols.even { grid-template-columns: minmax(0, 1fr); } .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
-@media (max-width: 600px) { body { padding: 12px; } .wide { display: none; } }
+@media (max-width: 600px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .meter { grid-template-columns: 1fr; gap: 2px; } .compare { font-size: 13px; } .routers .snr { display: block; } body { padding: 12px; } .wide { display: none; } }

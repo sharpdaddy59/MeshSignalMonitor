@@ -1,0 +1,23 @@
+<span class="health @Css"><span class="mark" aria-hidden="true">@Icon</span>@Radio.Name: @Word</span>
+@code {
+    [Parameter, EditorRequired] public RadioPicture Radio { get; set; } = null!;
+
+    private (string Icon, string Css, string Word) Look => (Radio.Wanted, Radio.Link.State) switch
+    {
+        (false, not LinkState.Off) => ("…", "learning", "disconnecting"),
+        (false, _) => ("○", "learning", "not connected"),
+        (_, LinkState.Connected) => ("●", "normal", "connected"),
+        (_, LinkState.Retrying) => ("▲", "fading", "can't connect, retrying"),
+        _ => ("…", "learning", "connecting"),
+    };
+    private string Icon => Look.Icon;
+    private string Css => Look.Css;
+    private string Word => Look.Word;
+
+    public static string Describe(RadioPicture radio) => radio.Link.State switch
+    {
+        LinkState.Connected => $"Connected for {Format.Span(DateTimeOffset.Now - radio.Link.Since)}",
+        LinkState.Retrying => radio.Link.Detail,
+        _ => "",
+    };
+}

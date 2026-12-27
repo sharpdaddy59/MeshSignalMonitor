@@ -3,25 +3,26 @@
 @{
     var now = View.Now;
     var all = View.Data.Receptions;
-    var main = View.Routers.Where(r => r.Receptions.Count >= 5 && r.Health != Health.Unclear)
-        .OrderBy(r => r.Health is Health.Quiet or Health.Fading ? 0 : 1).ThenByDescending(r => r.RecentSnr).ToList();
-    var rest = View.Routers.Except(main).OrderByDescending(r => r.Receptions.Count).ToList();
+    var rows = Rows();
+    var main = rows.Where(r => r.Packets >= 5 && !r.Unclear).OrderBy(r => r.Flagged ? 0 : 1).ThenByDescending(r => r.Best).ToList();
+    var rest = rows.Except(main).OrderByDescending(r => r.Packets).ToList();
 }
 <header>
     <h1>MeshCore</h1>
     <Link />
 </header>
-@if (Silence() is { } silence)
+<Picker Changed="StateHasChanged" />
+@foreach (var notice in Silences())
 {
-    <p class="notice"><strong>▲ Nothing heard for @Format.Span(silence).</strong>
-        Either the whole mesh is silent or this radio isn't receiving. When a single router is at fault, the others keep coming in.</p>
+    <p class="notice">▲ @notice</p>
 }
 <section class="tiles">
     <div><span>Last packet</span><strong>@(all.Count == 0 ? "None yet" : Format.Ago(now - all[^1].Time))</strong><small>@all.Count.ToString("N0") recorded in total</small></div>
     <div><span>Packets, last hour</span><strong>@all.Count(r => r.Time > now.AddHours(-1))</strong><small>@HourNote()</small></div>
-    <div><span>Routers heard, last 24 h</span><strong>@View.Routers.Count(r => r.Health != Health.Unclear && r.Last.Time > now.AddDays(-1))</strong><small>directly, by this radio</small></div>
-    <div><span>Need a look</span><strong>@main.Count(r => r.Health is Health.Quiet or Health.Fading)</strong><small>routers fading or quiet</small></div>
+    <div><span>Routers heard, last 24 h</span><strong>@View.Routers.Count(r => r.Health != Health.Unclear && r.Last.Time > now.AddDays(-1))</strong><small>directly, by @(Radios.Count > 1 ? "any radio" : "this radio")</small></div>
+    <div><span>Need a look</span><strong>@main.Count(r => r.Flagged)</strong><small>routers fading or quiet</small></div>
 </section>
+@if (Radios.Count > 1 && Feed.Picture.Comparison is { } comparison) { <Compare Data="comparison" /> }
 
 <div class="cols">
     <section class="card">
@@ -58,9 +59,9 @@
                         <span class="meta">@Copies(m)</span>
                     </summary>
                     <ol>
-                        @foreach (var c in m.Copies)
+                        @foreach (var c in Merge.Transmissions(m.Copies))
                         {
-                            <li>@Route(c.Packet) <span class="meta">@Format.Db(c.Snr) dB</span></li>
+                            <li>@Route(c[0].Packet) <span class="meta">@Signals(c)</span></li>
                         }
                     </ol>
                 </details>
@@ -68,7 +69,7 @@
         </div>
         @if (View.Data.UnreadableMessages > 0)
         {
-            <p class="sub">@View.Data.UnreadableMessages more on channels this radio doesn't have.</p>
+            <p class="sub">@View.Data.UnreadableMessages more on channels @(Radios.Count > 1 ? "these radios don't" : "this radio doesn't") have.</p>
         }
     </section>
 </div>
@@ -97,12 +98,25 @@
 
     private string Stamp(DateTimeOffset t) => t.ToString(t.Date == View.Now.Date ? "HH:mm" : "ddd HH:mm", CultureInfo.CurrentCulture);
 
-    private static string Copies(ChannelMessage m)
+    private string Copies(ChannelMessage m)
     {
+        var copies = Merge.Transmissions(m.Copies).Count;
+        var by = "";
+        if (Radios.Count > 1)
+        {
+            var time = m.Copies[0].Time;
+            var heard = m.Copies.Select(c => c.Radio).Distinct().Order().ToList();
+            var missed = Radios.Where(r => !heard.Contains(r.Name) && r.View.Data.Listening.Any(l => l.Start <= time && time <= l.End)).Select(r => r.Name).ToList();
+            by = $", heard by {string.Join(" and ", heard)}" + (missed.Count > 0 ? $", missed by {string.Join(" and ", missed)}" : "");
+        }
         var fewest = m.Copies.Min(c => c.Packet.Hops);
         var best = fewest switch { 0 => "heard straight from the sender", 1 => "1 hop at best", _ => $"{fewest} hops at best" };
-        return $"{m.Copies.Count} {(m.Copies.Count == 1 ? "copy" : "copies")}, {best}";
+        return $"{copies} {(copies == 1 ? "copy" : "copies")}, {best}{by}";
     }
+
+    private string Signals(List<Reception> copy) => Radios.Count == 1
+        ? Format.Db(copy[0].Snr) + " dB"
+        : string.Join(", ", copy.OrderBy(c => c.Radio).Select(c => $"{c.Radio} {Format.Db(c.Snr)} dB"));
 
     private string Route(Packet p) => p.Hops == 0 ? "Straight from the sender" : string.Join(" → ", p.PathIds().Select(View.NameOf));
 
@@ -114,28 +128,74 @@
             : $"typically {View.TypicalPerHour:0}";
     }
 
-    /// <summary>How long the radio has been connected yet deaf, if that is unusual for this mesh.</summary>
-    private TimeSpan? Silence()
+    /// <summary>Radios that are connected yet hear nothing, if that is unusual for them.</summary>
+    private IEnumerable<string> Silences()
     {
-        if (Feed.Link.State != LinkState.Connected) return null;
-        var since = Feed.Link.Since;
-        if (View.Data.Receptions is { Count: > 0 } all && all[^1].Time > since) since = all[^1].Time;
-        var silent = View.Now - since;
-        return silent > TimeSpan.FromMinutes(20) && silent.TotalHours * View.TypicalPerHour > 40 ? silent : null;
+        foreach (var r in Radios.Where(r => r.Link.State == LinkState.Connected))
+        {
+            var since = r.Link.Since;
+            if (r.View.Data.Receptions is { Count: > 0 } heard && heard[^1].Time > since) since = heard[^1].Time;
+            var silent = r.View.Now - since;
+            if (silent < TimeSpan.FromMinutes(20)) continue;
+
+            var other = Available.Where(o => o != r).Select(o => (o.Name, Count: o.View.Data.Receptions.Count(x => x.Time > since))).DefaultIfEmpty().MaxBy(o => o.Count);
+            if (other.Count >= 20)
+                yield return $"{r.Name} has heard nothing for {Format.Span(silent)}, while {other.Name} heard {other.Count} packets. {r.Name} probably isn't receiving properly.";
+            else if (silent.TotalHours * r.View.TypicalPerHour > 40)
+                yield return $"{r.Name} has heard nothing for {Format.Span(silent)}. Either the whole mesh is silent or this radio isn't receiving.";
+        }
     }
 
-    private RenderFragment Table(List<RouterView> routers) => @<table class="routers">
-        <thead><tr><th>Router</th><th>Status</th><th class="num">Signal</th><th class="wide">Last 24 hours</th><th class="num">Heard</th><th class="num wide">Packets</th></tr></thead>
+    /// <summary>A router with what each radio makes of it. Null where a radio has never heard it.</summary>
+    private sealed record Row(string Id, string Name, IReadOnlyList<RouterView?> ByRadio)
+    {
+        private IEnumerable<RouterView> Heard => ByRadio.OfType<RouterView>();
+        public int Packets => Heard.Sum(r => r.Receptions.Count);
+        public bool Unclear => Heard.All(r => r.Health == Health.Unclear);
+        public bool Flagged => Heard.Any(r => r.Health is Health.Fading or Health.Quiet);
+        public double Best => Heard.Max(r => r.RecentSnr);
+        public DateTimeOffset Last => Heard.Max(r => r.Last.Time);
+    }
+
+    private List<Row> Rows()
+    {
+        var byRadio = Radios.Select(r => r.View.Routers.ToDictionary(x => x.Id)).ToList();
+        return byRadio.SelectMany(r => r.Values).DistinctBy(r => r.Id)
+            .Select(r => new Row(r.Id, r.Name, byRadio.Select(d => d.GetValueOrDefault(r.Id)).ToList())).ToList();
+    }
+
+    private RenderFragment Table(List<Row> routers) => @<table class="routers">
+        <thead>
+            <tr>
+                <th>Router</th>
+                @if (Radios.Count == 1) { <th>Status</th><th class="num">Signal</th><th class="wide">Last 24 hours</th> }
+                else { foreach (var radio in Radios) { <th>@radio.Name</th> } }
+                <th class="num">Heard</th>
+                @if (Radios.Count == 1) { <th class="num wide">Packets</th> }
+            </tr>
+        </thead>
         <tbody>
-            @foreach (var r in routers)
+            @foreach (var row in routers)
             {
-                <tr @key="r.Id">
-                    <td><a href="router/@r.Id">@r.Name</a></td>
-                    <td data-tip="@r.Reason"><HealthMark Value="r.Health" /></td>
-                    <td class="num">@Format.Db(r.RecentSnr) dB</td>
-                    <td class="wide"><SignalChart Receptions="r.Receptions" From="View.Now.AddDays(-1)" To="View.Now" Count="24" Small Label="@($"Signal of {r.Name}, last 24 hours")" /></td>
-                    <td class="num">@Format.Ago(View.Now - r.Last.Time)</td>
-                    <td class="num wide">@r.Receptions.Count.ToString("N0")</td>
+                <tr @key="row.Id">
+                    <td><a href="router/@row.Id">@row.Name</a></td>
+                    @if (Radios.Count == 1)
+                    {
+                        var r = row.ByRadio[0]!;
+                        <td data-tip="@r.Reason"><HealthMark Value="r.Health" /></td>
+                        <td class="num">@Format.Db(r.RecentSnr) dB</td>
+                        <td class="wide"><SignalChart Receptions="r.Receptions" From="View.Now.AddDays(-1)" To="View.Now" Count="24" Small Label="@($"Signal of {r.Name}, last 24 hours")" /></td>
+                    }
+                    else
+                    {
+                        foreach (var r in row.ByRadio)
+                        {
+                            if (r is null) { <td class="meta">not heard</td> }
+                            else { <td data-tip="@($"{r.Reason}\n{r.Receptions.Count} packets, last {Format.Ago(View.Now - r.Last.Time)}")"><span class="snr">@Format.Db(r.RecentSnr) dB</span><HealthMark Value="r.Health" /></td> }
+                        }
+                    }
+                    <td class="num">@Format.Ago(View.Now - row.Last)</td>
+                    @if (Radios.Count == 1) { <td class="num wide">@row.Packets.ToString("N0")</td> }
                 </tr>
             }
         </tbody>

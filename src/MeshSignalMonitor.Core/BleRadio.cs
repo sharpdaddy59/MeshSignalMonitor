@@ -9,7 +9,7 @@ namespace MeshSignalMonitor;
 /// <summary>One Bluetooth session with a MeshCore companion radio. Each notification is one protocol frame.</summary>
 public static class BleRadio
 {
-    private static readonly Guid Service = new("6E400001-B5A3-F393-E0A9-E50E24DCCA9E");
+    internal static readonly Guid Service = new("6E400001-B5A3-F393-E0A9-E50E24DCCA9E");
     private static readonly Guid Write = new("6E400002-B5A3-F393-E0A9-E50E24DCCA9E");
     private static readonly Guid Notify = new("6E400003-B5A3-F393-E0A9-E50E24DCCA9E");
 
@@ -23,7 +23,7 @@ public static class BleRadio
     public static async Task RunAsync(string deviceName, Recorder recorder, Action<string> listening, CancellationToken stop)
     {
         var paired = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true));
-        var info = paired.FirstOrDefault(d => d.Name.Contains(deviceName, StringComparison.OrdinalIgnoreCase))
+        var info = RadioScanner.Match(paired.ToList(), d => d.Name, deviceName)
             ?? throw new IOException($"No paired device matching '{deviceName}'. Paired: {string.Join(", ", paired.Select(d => d.Name))}");
 
         using var device = await BluetoothLEDevice.FromIdAsync(info.Id)
@@ -46,7 +46,7 @@ public static class BleRadio
                 Handle(frame, recorder);
                 if (frame is [RespEndOfContacts, ..]) contactsDone.TrySetResult();
             }
-            catch (Exception e) { Console.WriteLine($"Error handling a frame: {e.Message}"); }
+            catch (Exception e) { recorder.Say($"Error handling a frame: {e.Message}"); }
         }
 
         tx.ValueChanged += OnFrame;
@@ -58,7 +58,7 @@ public static class BleRadio
             await SendAsync(rx, [CmdAppStart, 0, 0, 0, 0, 0, 0, 0, .. Encoding.ASCII.GetBytes("SignalMonitor")]);
             await Task.Delay(1000, stop);
             await SendAsync(rx, [CmdGetContacts]);
-            Console.WriteLine($"Connected to {info.Name}. Listening; press Ctrl+C to stop.");
+            recorder.Say($"Connected to {info.Name}. Listening; press Ctrl+C to stop.");
 
             listening(info.Name);
 
@@ -120,7 +120,7 @@ public static class BleRadio
                 break;
 
             case RespEndOfContacts:
-                Console.WriteLine("Contact list received.");
+                recorder.Say("Contact list received.");
                 recorder.Save();
                 break;
         }

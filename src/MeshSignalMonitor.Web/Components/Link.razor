@@ -1,12 +1,8 @@
 @inherits LivePage
-@{
-    var s = Feed.Link;
-    var (mark, css, text) = s.State switch
+<nav>
+    @foreach (var r in Feed.Picture.Radios.Where(r => r.Wanted))
     {
-        LinkState.Connected => ("●", "normal", $"Connected to {s.Detail}"),
-        LinkState.Connecting => ("…", "learning", s.Detail),
-        LinkState.Retrying => ("▲", "fading", $"Not connected, trying again. {s.Detail}"),
-        _ => ("○", "learning", "Showing recorded data, radio not in use"),
-    };
-}
-<span class="health @css"><span class="mark" aria-hidden="true">@mark</span>@text</span>
+        <span @key="r.Name" data-tip="@LinkMark.Describe(r)"><LinkMark Radio="r" /></span>
+    }
+    <a href="radios">@(Feed.Picture.Radios.Any(r => r.Wanted) ? "Radios" : "No radio connected. Choose one")</a>
+</nav>

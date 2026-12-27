@@ -24,7 +24,13 @@ using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 
 Recorder recorder;
-try { recorder = new Recorder(folder, device, messages); }
+try
+{
+    var store = new RadioStore(folder);
+    var radio = store.GetOrAdd(device);
+    folder = store.FolderOf(radio);
+    recorder = new Recorder(folder, radio.Name, messages);
+}
 catch (IOException e)
 {
     Console.WriteLine($"Cannot open the data folder (is the monitor already running?): {e.Message}");

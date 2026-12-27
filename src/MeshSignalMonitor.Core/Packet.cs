@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 
 namespace MeshSignalMonitor;
@@ -10,6 +11,14 @@ public sealed record Node(string PublicKey, NodeType Type, string Name);
 public sealed record Packet(int RouteType, int PayloadType, int HashSize, int Hops, byte[] Path, byte[] Payload)
 {
     private const int PayloadAdvert = 4;
+
+    /// <summary>The same for every radio that hears this very transmission.</summary>
+    public Guid Transmission { get; private init; }
+
+    /// <summary>The same for every repeat of a packet, whichever path it took.</summary>
+    public Guid Content { get; private init; }
+
+    public bool IsGroupText => PayloadType == 5;
 
     public bool IsFlood => RouteType is 0 or 1;
 
@@ -27,8 +36,14 @@ public sealed record Packet(int RouteType, int PayloadType, int HashSize, int Ho
         var bytes = hashSize * hops;
         if (hashSize > 3 || bytes > 64 || i + bytes >= raw.Length) return null;
 
-        return new Packet(route, type, hashSize, hops, raw.Slice(i, bytes).ToArray(), raw[(i + bytes)..].ToArray());
+        return new Packet(route, type, hashSize, hops, raw.Slice(i, bytes).ToArray(), raw[(i + bytes)..].ToArray())
+        {
+            Transmission = Fingerprint(raw),
+            Content = Fingerprint([(byte)type, .. raw[(i + bytes)..]]),
+        };
     }
+
+    private static Guid Fingerprint(ReadOnlySpan<byte> bytes) => new(SHA256.HashData(bytes).AsSpan(0, 16));
 
     /// <summary>The router IDs in the path, in order.</summary>
     public IReadOnlyList<string> PathIds() => Path.Chunk(HashSize).Select(Convert.ToHexStringLower).ToList();

@@ -23,6 +23,11 @@ public sealed class Recorder : IDisposable
     public string SummaryPath { get; }
     public int Packets { get; private set; }
 
+    /// <summary>Put before every console line, to tell several radios apart.</summary>
+    public string ConsolePrefix { get; init; } = "";
+
+    internal void Say(string line) => Console.WriteLine(ConsolePrefix + line);
+
     /// <summary>Changes whenever there is something new to show.</summary>
     public int Version { get; private set; }
 
@@ -116,7 +121,7 @@ public sealed class Recorder : IDisposable
             _log.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"{time:O},{snr},{rssi},{Convert.ToHexStringLower(raw)}"));
             if (Apply(time, snr, rssi, raw) is { } id)
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                Say(string.Create(CultureInfo.InvariantCulture,
                     $"{time:HH:mm:ss}  {id,-6}  SNR {snr,6:0.00}  RSSI {rssi,4}  {Summary.NameFor(id, _nodes.Values)}"));
         }
     }
@@ -150,7 +155,7 @@ public sealed class Recorder : IDisposable
         lock (_gate)
         {
             _channelsLoaded = true;
-            Console.WriteLine($"Channels: {string.Join(", ", _channels.Values.Select(c => c.Name).Distinct())}");
+            Say($"Channels: {string.Join(", ", _channels.Values.Select(c => c.Name).Distinct())}");
         }
         Save();
     }
@@ -177,7 +182,7 @@ public sealed class Recorder : IDisposable
         if (packet.TryReadAdvert() is { } node) LearnUnlocked(node);
         if (_messagesPath is not null && _messages.Add(reception) && !_replaying
             && GroupText.TryDecrypt(packet, _channels.Values) is { } message)
-            Console.WriteLine($"{time:HH:mm:ss}  [{message.Channel}] {Clean(message.Sender)}: {Clean(message.Text)}");
+            Say($"{time:HH:mm:ss}  [{message.Channel}] {Clean(message.Sender)}: {Clean(message.Text)}");
         if (reception.RouterId is not { } id) return null;
         if (!_stats.TryGetValue(id, out var stats)) _stats[id] = stats = new RouterStats();
         stats.Add(time, snr, rssi);
@@ -197,11 +202,11 @@ public sealed class Recorder : IDisposable
             Replace(SummaryPath, Summary.ToCsv(_stats, _nodes.Values), bom: true); // BOM so Excel reads emoji names
             if (_messagesPath is not null && _channelsLoaded)
                 Replace(_messagesPath, _messages.ToCsv(ChannelList()), bom: true);
-            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {Packets} packets logged, {_stats.Count} routers heard. Summary updated.");
+            Say($"[{DateTime.Now:HH:mm:ss}] {Packets} packets logged, {_stats.Count} routers heard. Summary updated.");
         }
     }
 
-    private static void Replace(string path, string content, bool bom)
+    private void Replace(string path, string content, bool bom)
     {
         try
         {
@@ -210,7 +215,7 @@ public sealed class Recorder : IDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Console.WriteLine($"Could not update {Path.GetFileName(path)} (open in Excel?). Will retry. {e.Message}");
+            Say($"Could not update {Path.GetFileName(path)} (open in Excel?). Will retry. {e.Message}");
         }
     }
 

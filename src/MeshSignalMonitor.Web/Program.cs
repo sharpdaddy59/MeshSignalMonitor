@@ -4,7 +4,7 @@ using MeshSignalMonitor.Web;
 using MeshSignalMonitor.Web.Components;
 
 string[] flags = ["--lan", "--no-browser", "--no-radio"];
-var device = "KBBM7257";
+string? device = null;
 var folder = Path.Combine(Environment.CurrentDirectory, "data");
 var port = 5080;
 var lan = args.Contains("--lan");
@@ -24,14 +24,15 @@ for (var i = 0; i < options.Length; i += 2)
     }
 }
 
-Recorder recorder;
-try { recorder = new Recorder(folder, device); }
+var store = new RadioStore(folder);
+if (device is not null) store.SetConnect(store.GetOrAdd(device).Name, true);
+await using var hub = new RadioHub(store);
+try { await hub.StartAsync(connect: !args.Contains("--no-radio")); }
 catch (IOException e)
 {
     Console.WriteLine($"Cannot open the data folder (is the monitor already running?): {e.Message}");
     return 1;
 }
-using var owned = recorder;
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
 builder.WebHost.UseStaticWebAssets();
@@ -40,11 +41,10 @@ builder.Configuration["AllowedHosts"] = lan ? "*" : "localhost";
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-builder.Services.AddSingleton(recorder);
-builder.Services.AddSingleton(new RadioMonitor(device, recorder, TimeSpan.FromMinutes(5)));
+builder.Services.AddSingleton(hub);
+builder.Services.AddScoped<Selection>();
 builder.Services.AddSingleton<Feed>();
 builder.Services.AddHostedService(s => s.GetRequiredService<Feed>());
-if (!args.Contains("--no-radio")) builder.Services.AddHostedService<RadioService>();
 
 var app = builder.Build();
 app.UseAntiforgery();

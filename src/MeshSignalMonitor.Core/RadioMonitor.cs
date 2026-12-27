@@ -37,7 +37,7 @@ public sealed class RadioMonitor(string device, Recorder recorder, TimeSpan save
             }
             catch (Exception e)
             {
-                Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {e.Message} Retrying in {RetryDelay.TotalSeconds:0} s.");
+                recorder.Say($"[{DateTime.Now:HH:mm:ss}] {e.Message} Retrying in {RetryDelay.TotalSeconds:0} s.");
                 Set(LinkState.Retrying, e.Message);
                 try { await Task.Delay(RetryDelay, stop); }
                 catch (OperationCanceledException) { break; }

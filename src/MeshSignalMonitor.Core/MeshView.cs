@@ -1,5 +1,3 @@
-using System.Collections.Concurrent;
-
 namespace MeshSignalMonitor;
 
 public enum Health { Learning, Normal, Fading, Quiet, Unclear }
@@ -21,8 +19,7 @@ public sealed class MeshView
     private const double FadeDb = 4;
     private const double MissedPackets = 8;
 
-    private readonly Dictionary<string, string> _longIds;
-    private readonly ConcurrentDictionary<string, string> _names = []; // filled by every open page at once
+    private readonly RouterNames _names;
 
     public Snapshot Data { get; }
     public DateTimeOffset Now { get; }
@@ -31,11 +28,12 @@ public sealed class MeshView
     /// <summary>Packets per hour of listening, over everything recorded.</summary>
     public double TypicalPerHour { get; }
 
-    public MeshView(Snapshot data, DateTimeOffset now)
+    /// <param name="names">Shared by several radios, so that a router is the same one for all of them.</param>
+    public MeshView(Snapshot data, DateTimeOffset now, RouterNames? names = null)
     {
         Data = data;
         Now = now;
-        _longIds = LongIds(data.Receptions.Select(r => r.RouterId).OfType<string>().ToHashSet());
+        _names = names ?? new RouterNames(data);
 
         var hours = ListeningTime(DateTimeOffset.MinValue, now).TotalHours;
         TypicalPerHour = hours > 0 ? data.Receptions.Count / hours : 0;
@@ -48,43 +46,15 @@ public sealed class MeshView
             .ToList();
     }
 
-    /// <summary>
-    /// Packets may carry 1, 2 or 3 bytes of a router's key. A short ID is taken to be the longer one
-    /// when exactly one router we hear fits it. Otherwise it stays as it is.
-    /// </summary>
-    private static Dictionary<string, string> LongIds(HashSet<string> heard)
-    {
-        var result = new Dictionary<string, string>();
-        foreach (var id in heard)
-        {
-            var longer = heard.Where(h => h.Length > id.Length && h.StartsWith(id, StringComparison.Ordinal)).ToList();
-            longer.RemoveAll(h => longer.Any(o => o.Length > h.Length && o.StartsWith(h, StringComparison.Ordinal)));
-            if (longer.Count == 1) result[id] = longer[0];
-        }
-        return result;
-    }
-
-    public string Resolve(string id) => _longIds.GetValueOrDefault(id, id);
-
-    /// <summary>The router's name, or its ID when unknown or shared by several.</summary>
-    public string NameOf(string id)
-    {
-        id = Resolve(id);
-        if (_names.TryGetValue(id, out var known)) return known;
-        var names = Candidates(id);
-        return _names[id] = names.Count == 1 ? names[0] : id;
-    }
-
-    private List<string> Candidates(string id) => Data.Nodes
-        .Where(n => n.Type is NodeType.Repeater or NodeType.Room && n.PublicKey.StartsWith(id, StringComparison.Ordinal))
-        .Select(n => n.Name).Order(StringComparer.Ordinal).ToList();
+    public string Resolve(string id) => _names.Resolve(id);
+    public string NameOf(string id) => _names.NameOf(id);
 
     private RouterView Judge(string id, List<Reception> heard, int first, int last)
     {
         var shortIds = heard.Count(r => r.RouterId!.Length < id.Length);
         RouterView View(Health health, string reason) => new(id, NameOf(id), health, reason, heard, shortIds);
 
-        if (id.Length == 2 && Candidates(id) is { Count: > 1 } names)
+        if (id.Length == 2 && _names.Candidates(id) is { Count: > 1 } names)
             return View(Health.Unclear, $"These packets carried only the short ID {id}, which fits {string.Join(", ", names)}.");
 
         if (heard.Count < EnoughPackets)

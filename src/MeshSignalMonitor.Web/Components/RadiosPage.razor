@@ -1,0 +1,95 @@
+@page "/radios"
+@inherits LivePage
+@inject RadioHub Hub
+<header><h1><a href="/">MeshCore</a> / Radios</h1></header>
+
+<section class="card">
+    <h2>My radios</h2>
+    <p class="sub">Several can be connected at once. Each keeps its own records, which stay when you disconnect it.</p>
+    <table class="radios">
+        @foreach (var r in Feed.Picture.Radios)
+        {
+            <tr @key="r.Name">
+                <td><LinkMark Radio="r" /><div class="meta">@Detail(r)</div></td>
+                <td class="num">
+                    @if (r.Wanted) { <button disabled="@Busy(r.Name)" @onclick="() => Run(r.Name, Hub.DisconnectAsync)">Disconnect</button> }
+                    else { <button disabled="@Busy(r.Name)" @onclick="() => Run(r.Name, Hub.ConnectAsync)">Connect</button> }
+                </td>
+            </tr>
+        }
+    </table>
+</section>
+
+<section class="card">
+    <div class="row">
+        <h2>Find radios</h2>
+        <button disabled="@_scanning" @onclick="Scan">@(_scanning ? "Scanning…" : "Scan")</button>
+    </div>
+    <p class="sub">Looks for MeshCore radios within Bluetooth range for @ScanTime.TotalSeconds seconds. A radio in use by a phone or another program can't be seen.</p>
+    @if (_found is { Count: 0 }) { <p class="empty">No MeshCore radios found.</p> }
+    @if (_found is { Count: > 0 })
+    {
+        <table class="radios">
+            @foreach (var f in _found)
+            {
+                var known = Feed.Picture.Radios.FirstOrDefault(r => r.Name.Equals(f.Name, StringComparison.OrdinalIgnoreCase));
+                <tr @key="f.Name">
+                    <td>
+                        @f.Name
+                        <div class="meta">@Seen(f, known?.Wanted == true)</div>
+                    </td>
+                    <td class="num">
+                        @if (known?.Wanted == true) { }
+                        else if (!f.Paired) { <span class="meta">Pair it in Windows Bluetooth settings first, then scan again</span> }
+                        else { <button disabled="@Busy(f.Name)" @onclick="() => Run(f.Name, Hub.ConnectAsync)">Connect</button> }
+                    </td>
+                </tr>
+            }
+        </table>
+    }
+</section>
+@if (_error is not null) { <p class="notice" role="alert">@_error</p> }
+@code {
+    private static readonly TimeSpan ScanTime = TimeSpan.FromSeconds(8);
+    private readonly HashSet<string> _busy = [];
+    private IReadOnlyList<FoundRadio>? _found;
+    private bool _scanning;
+    private string? _error;
+
+    private bool Busy(string name) => _busy.Contains(name);
+
+    private static string Strength(int dbm) => $"{(dbm >= -70 ? "strong" : dbm >= -85 ? "fair" : "weak")} (\u2212{Math.Abs(dbm)} dBm)";
+
+    private static string Seen(FoundRadio f, bool inUse) => (inUse, f.Strength) switch
+    {
+        (true, _) => "In use here",
+        (_, null) => "Paired with this PC, but not seen. It may be off, out of range or in use elsewhere.",
+        (_, { } dbm) => $"Bluetooth signal {Strength(dbm)}",
+    };
+
+    private static string Detail(RadioPicture r)
+    {
+        var records = $"{r.View.Data.Receptions.Count:N0} packets recorded";
+        var link = LinkMark.Describe(r);
+        return r.Wanted && link.Length > 0 ? $"{link} · {records}" : records;
+    }
+
+    private async Task Run(string name, Func<string, Task> action)
+    {
+        _busy.Add(name);
+        _error = null;
+        try { await action(name); }
+        catch (Exception e) { _error = e.Message; }
+        _busy.Remove(name);
+        Feed.Refresh();
+    }
+
+    private async Task Scan()
+    {
+        _scanning = true;
+        _error = null;
+        try { _found = await RadioScanner.ScanAsync(ScanTime); }
+        catch (Exception e) { _error = $"The scan failed. {e.Message}"; }
+        _scanning = false;
+    }
+}

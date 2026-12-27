@@ -1,0 +1,22 @@
+@inherits LivePage
+@if (Available.Count > 1)
+{
+    <div class="choices" role="group" aria-label="Radio">
+        <button aria-pressed="@On(null)" @onclick="() => Choose(null)">All radios</button>
+        @foreach (var r in Available)
+        {
+            <button @key="r.Name" aria-pressed="@On(r.Name)" @onclick="() => Choose(r.Name)">@r.Name</button>
+        }
+    </div>
+}
+@code {
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private string On(string? name) => (Radios.Count > 1 ? null : Radios[0].Name) == name ? "true" : "false";
+
+    private Task Choose(string? name)
+    {
+        Selection.Radio = name;
+        return Changed.InvokeAsync();
+    }
+}

@@ -1,0 +1,81 @@
+namespace MeshSignalMonitor;
+
+/// <summary>All radios in use, each recording on its own.</summary>
+public sealed class RadioHub(RadioStore store) : IAsyncDisposable
+{
+    public sealed class Radio(string name, Recorder recorder)
+    {
+        internal CancellationTokenSource? Stop;
+        internal Task Running = Task.CompletedTask;
+
+        public string Name => name;
+        public Recorder Recorder => recorder;
+        public RadioMonitor Monitor { get; } = new(name, recorder, TimeSpan.FromMinutes(5));
+
+        /// <summary>Whether the user wants it connected, even if it is out of reach just now.</summary>
+        public bool Wanted => Stop is { IsCancellationRequested: false };
+    }
+
+    private readonly SemaphoreSlim _gate = new(1);
+    private volatile IReadOnlyList<Radio> _radios = [];
+
+    public IReadOnlyList<Radio> Radios => _radios;
+
+    /// <summary>Opens the records of every known radio, and connects those that were in use last time.</summary>
+    public async Task StartAsync(bool connect)
+    {
+        foreach (var known in store.Radios)
+        {
+            Open(known);
+            if (connect && known.Connect) await ConnectAsync(known.Name);
+        }
+    }
+
+    public async Task ConnectAsync(string name)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var known = store.GetOrAdd(name);
+            var radio = _radios.FirstOrDefault(r => r.Name == known.Name) ?? Open(known);
+            if (radio.Wanted) return;
+            await radio.Running;
+            radio.Stop = new CancellationTokenSource();
+            var token = radio.Stop.Token;
+            radio.Running = Task.Run(() => radio.Monitor.RunAsync(token), CancellationToken.None);
+            store.SetConnect(known.Name, true);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task DisconnectAsync(string name)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (_radios.FirstOrDefault(r => r.Name == name) is not { Wanted: true } radio) return;
+            store.SetConnect(name, false);
+            radio.Stop!.Cancel();
+            await radio.Running;
+        }
+        finally { _gate.Release(); }
+    }
+
+    private Radio Open(KnownRadio known)
+    {
+        var radio = new Radio(known.Name, new Recorder(store.FolderOf(known), known.Name) { ConsolePrefix = known.Name + "  " });
+        _radios = [.. _radios, radio];
+        return radio;
+    }
+
+    /// <summary>Stops everything without forgetting which radios were in use.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        await _gate.WaitAsync();
+        foreach (var radio in _radios) radio.Stop?.Cancel();
+        await Task.WhenAll(_radios.Select(r => r.Running));
+        foreach (var radio in _radios) radio.Recorder.Dispose();
+        _radios = [];
+        _gate.Release();
+    }
+}

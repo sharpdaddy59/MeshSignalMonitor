@@ -1,0 +1,30 @@
+<section class="card">
+    <h2>Radio comparison</h2>
+    <p class="sub">Last 24 hours, counting only the @Format.Span(Data.Together) when these radios were all listening.</p>
+    @if (Data.Transmissions == 0) { <p class="empty">Nothing heard in that time yet.</p> }
+    else
+    {
+        <div class="scroll"><table class="compare">
+            <thead><tr><th>Radio</th><th>Packets heard</th><th>Transmissions heard</th><th class="num">Only this radio</th><th class="num">Signal on shared</th></tr></thead>
+            <tbody>
+                @foreach (var r in Data.Radios)
+                {
+                    <tr @key="r.Radio">
+                        <td>@r.Radio</td>
+                        <td>@Meter(r.Packets, Data.Packets)</td>
+                        <td>@Meter(r.Transmissions, Data.Transmissions)</td>
+                        <td class="num">@r.OnlyHere</td>
+                        <td class="num">@(r.SharedSnr is { } snr ? Format.Db(snr) + " dB" : "none yet")</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+        <p class="sub">A packet counts as heard if any copy got through. Transmissions count every copy, so they show how much each radio really picks up.</p>
+    }
+</section>
+@code {
+    [Parameter, EditorRequired] public Comparison Data { get; set; } = null!;
+
+    private static RenderFragment Meter(int part, int whole) =>
+        @<div class="meter"><b>@(((double)part / whole).ToString("0%", CultureInfo.InvariantCulture))</b><div><i class="k0" style="width:@Format.Pct((double)part / whole)"></i></div><span class="meta">@part of @whole</span></div>;
+}

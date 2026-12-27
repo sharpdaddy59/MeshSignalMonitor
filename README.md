@@ -17,6 +17,15 @@ Ctrl+C stops it and writes a final summary. Disconnect the MeshCore app from the
     dashboard.cmd --no-radio       # look at recorded data without connecting
     dashboard.cmd --lan            # also reachable from other devices on the network (no password)
 
+### Several radios
+
+The **Radios** page scans for MeshCore radios and connects or disconnects them. Radios that were connected
+are connected again at the next start. A new radio must first be paired in Windows Bluetooth settings.
+
+With two or more, the main page shows each router's signal at every radio, and compares the radios over
+the time they were all listening. A transmission counts as shared when both received exactly the same
+packet by the same path. With `--lan`, anyone on the network can also connect and disconnect radios.
+
 Run either the console monitor or the dashboard, not both: they write the same files.
 `--device`, `--data`, `--port` and `--no-browser` are also accepted.
 
@@ -32,6 +41,9 @@ About half of all packets carry a 1-byte router ID. The dashboard counts them to
 is the only one heard that fits. `routers.csv` keeps every ID exactly as received.
 
 ## Files in `data/`
+
+The first radio (KBBM7257) uses `data/` itself. Others have the same files in `data/radios/<name>/`,
+for `run.cmd --device` too. `radios.json` lists the radios in use.
 
 | File | Contents |
 |---|---|
