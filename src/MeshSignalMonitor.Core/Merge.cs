@@ -49,7 +49,10 @@ public static class Merge
             messages,
             copies.Count - messages.Count,
             Union(radios.SelectMany(s => s.Listening)),
-            radios.SelectMany(s => s.Channels).Distinct().ToList());
+            radios.SelectMany(s => s.Channels).Distinct().ToList())
+        {
+            Sent = radios.SelectMany(s => s.Sent).ToList(),
+        };
     }
 
     /// <summary>Compares radios over the time since <paramref name="from"/> when all of them were listening.</summary>

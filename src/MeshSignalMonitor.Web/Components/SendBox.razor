@@ -1,0 +1,80 @@
+@inherits LivePage
+@inject RadioHub Hub
+@{
+    var ready = Ready;
+    var from = From;
+    var to = To;
+}
+@if (from is null)
+{
+    <p class="sub">@(Feed.Picture.Radios.Any(r => r.Wanted) ? "You can send once a radio is connected and its channels have been read." : "Connect a radio to send messages.")</p>
+}
+else
+{
+    var left = from.Sending!.BytesLeft(_text);
+    <form class="send" @onsubmit="Send">
+        <div class="fields">
+            <label>From
+                <select value="@from.Name" disabled="@_sending" @onchange="e => _from = (string?)e.Value">
+                    @foreach (var r in ready) { <option @key="r.Name" value="@r.Name">@r.Name</option> }
+                </select>
+            </label>
+            <label>To
+                <select value="@(to ?? "")" disabled="@_sending" @onchange="e => _to = (string?)e.Value">
+                    <option value="">Choose a channel</option>
+                    @foreach (var c in from.Channels) { <option @key="c" value="@c">@c</option> }
+                </select>
+            </label>
+            @if (from.Sending.IdBytes is { } n)
+            {
+                <span data-tip="@(n == 1 ? "Every repeater can pass these on." : "Repeaters with firmware older than 1.14 drop these.")">@n-byte IDs</span>
+            }
+        </div>
+        <div class="line2">
+            <input aria-label="Message" placeholder="@(to is null ? "Choose a channel first" : $"Message to {to}")" autocomplete="off" disabled="@_sending"
+                   @bind="_text" @bind:event="oninput" />
+            <button type="submit" disabled="@(_sending || to is null || left < 0 || RadioLink.Tidy(_text).Length == 0)">@(_sending ? "Sending…" : "Send")</button>
+        </div>
+        <span class="@(left < 0 ? "meta over" : "meta")">@(left < 0 ? $"{-left} too long" : $"{left} left")</span>
+    </form>
+}
+@if (_error is not null) { <p class="notice" role="alert">@_error</p> }
+@code {
+    /// <summary>The channel being read, which is then the obvious one to write to.</summary>
+    [Parameter] public string? Channel { get; set; }
+
+    private string _text = "";
+    private string? _from, _to, _shown, _error;
+    private bool _sending;
+
+    private List<RadioPicture> Ready => Feed.Picture.Radios.Where(r => r.Sending is not null).ToList();
+
+    /// <summary>The radio picked here, or else the one being looked at.</summary>
+    private RadioPicture? From => Ready.Find(r => r.Name == _from) ?? Ready.Find(r => r.Name == Selection.Radio) ?? Ready.FirstOrDefault();
+
+    private string? To => From?.Channels.FirstOrDefault(c => c == _to);
+
+    protected override void OnParametersSet()
+    {
+        if (Channel == _shown) return;
+        _shown = Channel;
+        _to = Channel;
+    }
+
+    private async Task Send()
+    {
+        // Enter submits even while the button is disabled in some browsers, so check again.
+        if (_sending || From is not { } from || To is not { } to || RadioLink.Tidy(_text).Length == 0) return;
+        _sending = true;
+        _error = null;
+        _from = from.Name; // stay with this radio
+        try
+        {
+            await Hub.SendAsync(from.Name, to, _text);
+            _text = "";
+        }
+        catch (IOException e) { _error = e.Message; }
+        _sending = false;
+        Feed.Refresh();
+    }
+}

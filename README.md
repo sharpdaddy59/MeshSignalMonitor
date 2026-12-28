@@ -8,8 +8,9 @@ web dashboard:
 - **Messages** on Public and your radio's other channels, with every path a copy took to reach you
 - **Traffic** over time, by packet type
 - **Radio comparison:** what one radio hears and another misses
+- **Sending** channel messages, and which repeaters picked them up
 
-It only listens: it never transmits on the mesh or changes your radio's settings.
+It transmits only when you press Send, and never changes your radio's settings.
 
 ## Requirements
 
@@ -36,7 +37,20 @@ are connected again at the next start.
 
 With two or more, the main page shows each router's signal at every radio, and compares the radios over
 the time they were all listening. A transmission counts as shared when both received exactly the same
-packet by the same path. With `--lan`, anyone on the network can also connect and disconnect radios.
+packet by the same path.
+
+With `--lan`, anyone on the network can also connect and disconnect radios, and send messages under
+your radio's name.
+
+### Sending
+
+The box under **Messages** sends to a channel from any connected radio. It is ready once the radio's
+channels have been read, up to a minute after connecting. A message is sent once, without retries.
+
+Each sent message then shows which repeaters picked it up: the first ID in the path of every repeat your
+radios hear. "No repeats heard" doesn't prove that it failed, as a repeater may be out of your radios'
+hearing. The box also shows how many bytes per router ID the radio uses. Repeaters with firmware older
+than 1.14 drop packets with more than 1.
 
 `--device`, `--data`, `--port` and `--no-browser` are also accepted.
 
@@ -72,6 +86,7 @@ The `data` folder is ignored by git, as it holds other people's messages.
 |---|---|
 | `routers.csv` | Summary per router, over all runs |
 | `messages.csv` | Channel messages, one row each, with every path a copy arrived by |
+| `sent.tsv` | Messages sent from the dashboard |
 | `packets.csv` | Every packet received (time, SNR, RSSI, raw bytes) |
 | `listening.csv` | When the radio was connected (start, end) |
 | `nodes.tsv` | Names learned from the contact list and from adverts |
@@ -98,7 +113,7 @@ Sender names are unverified, and `sent_time` comes from the sender's clock.
 
 | Project | Contents |
 |---|---|
-| `MeshSignalMonitor.Core` | Bluetooth, packet decoding, recording and analysis |
+| `MeshSignalMonitor.Core` | Bluetooth, packet decoding, sending, recording and analysis |
 | `MeshSignalMonitor.Web` | Blazor dashboard |
 | `MeshSignalMonitor` | Console monitor |
 

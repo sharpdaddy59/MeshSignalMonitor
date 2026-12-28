@@ -13,14 +13,16 @@ public static class BleRadio
     private static readonly Guid Write = new("6E400002-B5A3-F393-E0A9-E50E24DCCA9E");
     private static readonly Guid Notify = new("6E400003-B5A3-F393-E0A9-E50E24DCCA9E");
 
-    private const byte CmdAppStart = 1, CmdGetContacts = 4, CmdGetDeviceTime = 5, CmdGetChannel = 31;
+    private const byte CmdAppStart = 1, CmdSendChannelText = 3, CmdGetContacts = 4, CmdGetDeviceTime = 5, CmdDeviceQuery = 22, CmdGetChannel = 31;
+    private const byte RespOk = 0, RespError = 1, RespSelfInfo = 5, RespDeviceInfo = 13;
     private const byte RespContact = 3, RespEndOfContacts = 4, RespChannelInfo = 18;
     private const int ChannelSlots = 40; // slots past the radio's limit just return an error
     private const byte PushLogRxData = 0x88;
 
+    /// <param name="ready">Called once the radio can be asked to send.</param>
     /// <param name="listening">Called on connecting and whenever the radio proves it is still there.</param>
     /// <summary>Connects and records until the link drops (throws) or cancellation.</summary>
-    public static async Task RunAsync(string deviceName, Recorder recorder, Action<string> listening, CancellationToken stop)
+    public static async Task RunAsync(string deviceName, Recorder recorder, Action<string> listening, Action<RadioLink> ready, CancellationToken stop)
     {
         var paired = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true));
         var info = RadioScanner.Match(paired.ToList(), d => d.Name, deviceName)
@@ -37,7 +39,10 @@ public static class BleRadio
 
         long lastFrame = Environment.TickCount64;
         var contactsDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        void OnFrame(GattCharacteristic sender, GattValueChangedEventArgs args)
+        string? sender = null;
+        int? idBytes = null;
+        TaskCompletionSource<byte[]>? answer = null; // set while a message waits for the radio's OK
+        void OnFrame(GattCharacteristic _, GattValueChangedEventArgs args)
         {
             Interlocked.Exchange(ref lastFrame, Environment.TickCount64);
             try
@@ -45,6 +50,9 @@ public static class BleRadio
                 var frame = args.CharacteristicValue.ToArray();
                 Handle(frame, recorder);
                 if (frame is [RespEndOfContacts, ..]) contactsDone.TrySetResult();
+                if (frame is [RespOk or RespError, ..]) Volatile.Read(ref answer)?.TrySetResult(frame);
+                sender = ReadSender(frame) ?? sender;
+                idBytes = ReadIdBytes(frame) ?? idBytes;
             }
             catch (Exception e) { recorder.Say($"Error handling a frame: {e.Message}"); }
         }
@@ -57,6 +65,8 @@ public static class BleRadio
 
             await SendAsync(rx, [CmdAppStart, 0, 0, 0, 0, 0, 0, 0, .. Encoding.ASCII.GetBytes("SignalMonitor")]);
             await Task.Delay(1000, stop);
+            await SendAsync(rx, [CmdDeviceQuery, 3]);
+            await Task.Delay(300, stop);
             await SendAsync(rx, [CmdGetContacts]);
             recorder.Say($"Connected to {info.Name}. Listening; press Ctrl+C to stop.");
 
@@ -73,6 +83,22 @@ public static class BleRadio
             await Task.Delay(1000, stop);
             recorder.ChannelsLoaded();
             listening(info.Name);
+
+            // From here on nothing else is answered with a bare OK or error, so one that arrives is about the message.
+            async Task TransmitAsync(byte slot, DateTimeOffset stamp, string text)
+            {
+                try
+                {
+                    var waiting = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    Volatile.Write(ref answer, waiting);
+                    await SendAsync(rx, ChannelTextFrame(slot, stamp, text));
+                    var reply = await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10), stop);
+                    if (reply[0] != RespOk) throw new IOException($"The radio refused the message (error {(reply.Length > 1 ? reply[1] : 0)}).");
+                }
+                catch (TimeoutException) { throw new IOException("The radio didn't confirm the message. It may or may not have been sent."); }
+                finally { Volatile.Write(ref answer, null); }
+            }
+            if (sender is not null) ready(new RadioLink(sender, idBytes, TransmitAsync));
 
             while (true)
             {
@@ -94,6 +120,18 @@ public static class BleRadio
             tx.ValueChanged -= OnFrame;
         }
     }
+
+    /// <summary>code, text type (0 = plain), slot, timestamp[4], text</summary>
+    public static byte[] ChannelTextFrame(byte slot, DateTimeOffset stamp, string text) =>
+        [CmdSendChannelText, 0, slot, .. BitConverter.GetBytes((uint)stamp.ToUnixTimeSeconds()), .. Encoding.UTF8.GetBytes(text)];
+
+    /// <summary>The radio's own name, which ends its answer to the greeting.</summary>
+    public static string? ReadSender(byte[] frame) =>
+        frame is [RespSelfInfo, ..] && frame.Length > 58 ? Encoding.UTF8.GetString(frame, 58, frame.Length - 58).TrimEnd('\0') : null;
+
+    /// <summary>Bytes per router ID in packets the radio sends. Firmware too old to say so doesn't report it.</summary>
+    public static int? ReadIdBytes(byte[] frame) =>
+        frame is [RespDeviceInfo, >= 10, ..] && frame.Length > 81 && frame[81] < 3 ? frame[81] + 1 : null;
 
     private static void Handle(byte[] frame, Recorder recorder)
     {

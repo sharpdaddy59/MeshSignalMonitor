@@ -51,6 +51,12 @@ button:hover { color: var(--ink); } button[aria-pressed=true] { color: var(--ink
 .message summary { cursor: pointer; list-style: none; } .message summary::-webkit-details-marker { display: none; }
 .message summary span { display: block; overflow-wrap: anywhere; }
 .message ol { margin: 6px 0 0; padding-left: 22px; font-size: 13px; } .message li { margin: 3px 0; overflow-wrap: anywhere; }
+.send { border-top: 1px solid var(--grid); padding-top: 10px; }
+.send .fields { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--ink2); font-size: 13px; }
+.send .line2 { display: flex; gap: 8px; margin: 8px 0 4px; }
+.send select, .send input { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 4px 8px; max-width: 100%; }
+.send input { flex: 1; min-width: 0; padding: 7px 10px; }
+.send .over { color: var(--critical); font-weight: 600; }
 .meta { color: var(--ink2); font-size: 13px; } .meta b { color: var(--ink); }
 
 .chart { position: relative; height: 220px; margin: 10px 0 28px 34px; }

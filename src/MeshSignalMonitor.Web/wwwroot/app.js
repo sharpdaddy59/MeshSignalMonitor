@@ -29,6 +29,7 @@ function follow() {
     list = current;
     newest = last;
 }
+document.addEventListener('submit', () => following = true); // show what was just sent
 new MutationObserver(follow).observe(document.body, { childList: true, subtree: true });
 follow();
 

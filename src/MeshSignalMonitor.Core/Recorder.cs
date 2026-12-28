@@ -14,10 +14,11 @@ public sealed class Recorder : IDisposable
     private bool _nodesChanged;
     private readonly List<Reception> _receptions = [];
     private readonly List<Listening> _listening = [];
-    private readonly string _radio, _listeningPath;
+    private readonly string _radio, _listeningPath, _sentPath;
     private readonly MessageLog _messages = new();
     private readonly Dictionary<int, Channel> _channels = new() { [-1] = Channel.Public };
     private readonly string? _messagesPath;
+    private readonly List<SentMessage> _sent = [];
     private bool _channelsLoaded, _replaying = true;
 
     public string SummaryPath { get; }
@@ -38,6 +39,7 @@ public sealed class Recorder : IDisposable
         var logPath = Path.Combine(folder, "packets.csv");
         _nodesPath = Path.Combine(folder, "nodes.tsv");
         _listeningPath = Path.Combine(folder, "listening.csv");
+        _sentPath = Path.Combine(folder, "sent.tsv");
         SummaryPath = Path.Combine(folder, "routers.csv");
         if (messages) _messagesPath = Path.Combine(folder, "messages.csv");
 
@@ -57,11 +59,61 @@ public sealed class Recorder : IDisposable
                     Apply(time, snr, rssi, Convert.FromHexString(parts[3]));
 
         _replaying = false;
+        LoadSent();
         LoadListening();
         var isNew = !File.Exists(logPath);
         _log = new StreamWriter(new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
         if (isNew) _log.WriteLine("time,snr_db,rssi_dbm,raw_hex");
         else if (_log.BaseStream.Length > 0) _log.WriteLine(); // in case the last run was cut off mid-line
+    }
+
+    private void LoadSent()
+    {
+        if (!File.Exists(_sentPath)) return;
+        foreach (var parts in File.ReadLines(_sentPath).Select(l => l.Split('\t', 6)))
+            if (parts.Length == 6
+                && DateTimeOffset.TryParse(parts[0], CultureInfo.InvariantCulture, out var time)
+                && long.TryParse(parts[1], CultureInfo.InvariantCulture, out var stamp) && stamp is >= 0 and <= uint.MaxValue)
+                _sent.Add(new SentMessage(time, _radio,
+                    new GroupText(parts[3], DateTimeOffset.FromUnixTimeSeconds(stamp).ToLocalTime(), parts[4], parts[5]),
+                    int.TryParse(parts[2], CultureInfo.InvariantCulture, out var bytes) ? bytes : null));
+    }
+
+    /// <summary>Keeps a message the radio agreed to send. Unlike heard ones, these can't be rebuilt from packets.csv.</summary>
+    public void RecordSent(SentMessage message)
+    {
+        lock (_gate)
+        {
+            _sent.Add(message);
+            Version++;
+            var (channel, stamp, sender, text) = message.Text;
+            Say($"{message.Time:HH:mm:ss}  [{channel}] sent: {text}");
+            try
+            {
+                File.AppendAllText(_sentPath, string.Create(CultureInfo.InvariantCulture,
+                    $"{message.Time:O}\t{stamp.ToUnixTimeSeconds()}\t{message.IdBytes}\t{channel}\t{Clean(sender)}\t{text}\n"));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Say($"The message was sent, but could not be saved: {e.Message}");
+            }
+        }
+    }
+
+    /// <summary>The radio's own slot for a channel, or null if it doesn't have that channel.</summary>
+    public byte? SlotOf(string channel)
+    {
+        lock (_gate) return SendableUnlocked().Where(c => c.Name == channel).Select(c => (byte?)c.Slot).FirstOrDefault();
+    }
+
+    // Named as in the message list, where a key that is known by two names goes by the first.
+    private IEnumerable<(string Name, byte Slot)> SendableUnlocked() => _channels.Where(c => c.Key >= 0).OrderBy(c => c.Key)
+        .Select(c => (ChannelList().First(k => k.Key.AsSpan().SequenceEqual(c.Value.Key)).Name, (byte)c.Key));
+
+    /// <summary>Channels the radio can send to.</summary>
+    public IReadOnlyList<string> Sendable()
+    {
+        lock (_gate) return SendableUnlocked().Select(c => c.Name).Distinct().ToList();
     }
 
     private void LoadListening()
@@ -108,7 +160,7 @@ public sealed class Recorder : IDisposable
             var messages = _messages.Read(ChannelList());
             return new Snapshot(_receptions.ToArray(), _nodes.Values.ToArray(), messages,
                 _messages.Count - messages.Count, _listening.ToArray(),
-                _channels.OrderBy(c => c.Key).Select(c => c.Value.Name).Distinct().ToList());
+                _channels.OrderBy(c => c.Key).Select(c => c.Value.Name).Distinct().ToList()) { Sent = _sent.ToArray() };
         }
     }
 

@@ -1,6 +1,11 @@
 namespace MeshSignalMonitor.Web;
 
-public sealed record RadioPicture(string Name, LinkStatus Link, bool Wanted, MeshView View);
+public sealed record RadioPicture(string Name, LinkStatus Link, bool Wanted, MeshView View)
+{
+    /// <summary>Null unless it can send right now.</summary>
+    public RadioLink? Sending { get; init; }
+    public IReadOnlyList<string> Channels { get; init; } = [];
+}
 
 /// <param name="All">What the radios heard between them.</param>
 /// <param name="Comparison">Null unless at least two radios listened at the same time in the last day.</param>
@@ -22,7 +27,7 @@ public sealed class Feed(RadioHub hub) : BackgroundService
         while (await timer.WaitForNextTickAsync(stop))
         {
             // Refresh now and then even when nothing arrives, so "5 min ago" keeps moving.
-            var state = hub.Radios.SelectMany(r => new object[] { r.Recorder.Version, r.Monitor.Status, r.Wanted }).ToList();
+            var state = hub.Radios.SelectMany(r => new object[] { r.Recorder.Version, r.Monitor.Status, r.Wanted, r.Monitor.Link is not null }).ToList();
             if (state.SequenceEqual(last) && DateTimeOffset.Now - _picture.All.Now < TimeSpan.FromSeconds(15)) continue;
             last = state;
             Refresh();
@@ -46,7 +51,10 @@ public sealed class Feed(RadioHub hub) : BackgroundService
         var comparison = recent.Count < 2 ? null : Merge.Compare(recent, day);
         return new Picture(
             new MeshView(combined, now, names),
-            radios.Zip(data, (r, d) => new RadioPicture(r.Name, r.Monitor.Status, r.Wanted, new MeshView(d.Data, now, names))).ToList(),
+            radios.Zip(data, (r, d) => new RadioPicture(r.Name, r.Monitor.Status, r.Wanted, new MeshView(d.Data, now, names))
+            {
+                Sending = r.Monitor.Link, Channels = r.Recorder.Sendable(),
+            }).ToList(),
             comparison is { Together.TotalMinutes: >= 1 } ? comparison : null);
     }
 }

@@ -12,7 +12,41 @@ public sealed class RadioMonitor(string device, Recorder recorder, TimeSpan save
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(15);
     private volatile LinkStatus _status = new(LinkState.Off, "Not started", DateTimeOffset.Now);
 
+    private volatile RadioLink? _link;
+    private readonly SemaphoreSlim _sending = new(1);
+    private DateTimeOffset _lastStamp;
+
     public LinkStatus Status => _status;
+
+    /// <summary>Null unless the radio is connected and ready to send.</summary>
+    public RadioLink? Link => _link;
+
+    /// <summary>Transmits a message on the mesh. Throws an IOException with the reason if that failed.</summary>
+    public async Task SendAsync(string channel, string text)
+    {
+        await _sending.WaitAsync();
+        try
+        {
+            var link = _link ?? throw new IOException($"{device} isn't ready to send.");
+            var slot = recorder.SlotOf(channel) ?? throw new IOException($"{device} doesn't have the channel {channel}.");
+            text = RadioLink.Tidy(text);
+            if (text.Length == 0) throw new IOException("There is nothing to send.");
+            if (link.BytesLeft(text) < 0) throw new IOException("The message is too long.");
+
+            // Whole seconds are all that is sent, and the same text in the same second would be taken for a repeat.
+            var now = DateTimeOffset.Now;
+            var stamp = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds()).ToLocalTime();
+            if (stamp <= _lastStamp) stamp = _lastStamp.AddSeconds(1);
+            _lastStamp = stamp;
+            try { await link.Transmit(slot, stamp, text); }
+            catch (Exception e) when (e is not IOException)
+            {
+                throw new IOException("The connection was lost while sending. The message may or may not have been sent.", e);
+            }
+            recorder.RecordSent(new SentMessage(now, device, new GroupText(channel, stamp, link.Sender, text), link.IdBytes));
+        }
+        finally { _sending.Release(); }
+    }
 
     public async Task RunAsync(CancellationToken stop)
     {
@@ -25,11 +59,15 @@ public sealed class RadioMonitor(string device, Recorder recorder, TimeSpan save
             try
             {
                 if (_status.State != LinkState.Retrying) Set(LinkState.Connecting, $"Looking for {device}");
-                await BleRadio.RunAsync(device, recorder, name =>
+                try
                 {
-                    recorder.MarkListening(DateTimeOffset.Now);
-                    if (_status.State != LinkState.Connected) Set(LinkState.Connected, name);
-                }, stop);
+                    await BleRadio.RunAsync(device, recorder, name =>
+                    {
+                        recorder.MarkListening(DateTimeOffset.Now);
+                        if (_status.State != LinkState.Connected) Set(LinkState.Connected, name);
+                    }, link => _link = link, stop);
+                }
+                finally { _link = null; }
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {

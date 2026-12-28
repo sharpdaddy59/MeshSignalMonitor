@@ -27,4 +27,8 @@ public sealed record Snapshot(
     IReadOnlyList<ChannelMessage> Messages,
     int UnreadableMessages,
     IReadOnlyList<Listening> Listening,
-    IReadOnlyList<string> Channels);
+    IReadOnlyList<string> Channels)
+{
+    /// <summary>Messages sent from here, whether or not a copy of them was ever heard.</summary>
+    public IReadOnlyList<SentMessage> Sent { get; init; } = [];
+}
