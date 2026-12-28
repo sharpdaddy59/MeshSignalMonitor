@@ -14,7 +14,7 @@ public sealed class Recorder : IDisposable
     private bool _nodesChanged;
     private readonly List<Reception> _receptions = [];
     private readonly List<Listening> _listening = [];
-    private readonly string _radio, _listeningPath, _sentPath;
+    private readonly string _radio, _listeningPath, _sentPath, _channelsPath;
     private readonly MessageLog _messages = new();
     private readonly Dictionary<int, Channel> _channels = new() { [-1] = Channel.Public };
     private readonly string? _messagesPath;
@@ -40,6 +40,7 @@ public sealed class Recorder : IDisposable
         _nodesPath = Path.Combine(folder, "nodes.tsv");
         _listeningPath = Path.Combine(folder, "listening.csv");
         _sentPath = Path.Combine(folder, "sent.tsv");
+        _channelsPath = Path.Combine(folder, "channels.txt");
         SummaryPath = Path.Combine(folder, "routers.csv");
         if (messages) _messagesPath = Path.Combine(folder, "messages.csv");
 
@@ -59,12 +60,24 @@ public sealed class Recorder : IDisposable
                     Apply(time, snr, rssi, Convert.FromHexString(parts[3]));
 
         _replaying = false;
+        LoadChannels();
         LoadSent();
         LoadListening();
         var isNew = !File.Exists(logPath);
         _log = new StreamWriter(new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
         if (isNew) _log.WriteLine("time,snr_db,rssi_dbm,raw_hex");
         else if (_log.BaseStream.Length > 0) _log.WriteLine(); // in case the last run was cut off mid-line
+    }
+
+    /// <summary>
+    /// Hashtag channels seen on the radio before, so their messages can be read while it is not connected.
+    /// They get slots below zero, which keeps them out of the channels that can be sent to.
+    /// </summary>
+    private void LoadChannels()
+    {
+        if (!File.Exists(_channelsPath)) return;
+        foreach (var channel in File.ReadLines(_channelsPath).Select(Channel.FromHashtag).OfType<Channel>())
+            _channels[-2 - _channels.Count] = channel;
     }
 
     private void LoadSent()
@@ -160,7 +173,7 @@ public sealed class Recorder : IDisposable
             var messages = _messages.Read(ChannelList());
             return new Snapshot(_receptions.ToArray(), _nodes.Values.ToArray(), messages,
                 _messages.Count - messages.Count, _listening.ToArray(),
-                _channels.OrderBy(c => c.Key).Select(c => c.Value.Name).Distinct().ToList()) { Sent = _sent.ToArray() };
+                _channels.OrderBy(c => c.Key < -1).ThenBy(c => c.Key).Select(c => c.Value.Name).Distinct().ToList()) { Sent = _sent.ToArray() };
         }
     }
 
@@ -207,6 +220,11 @@ public sealed class Recorder : IDisposable
         lock (_gate)
         {
             _channelsLoaded = true;
+            // Only names are kept, and only where the name gives the key. Other keys stay in memory.
+            var hashtags = _channels.Values
+                .Where(c => Channel.FromHashtag(c.Name) is { } h && h.Key.AsSpan().SequenceEqual(c.Key))
+                .Select(c => c.Name).Distinct().Order(StringComparer.Ordinal).ToList();
+            if (hashtags.Count > 0) Replace(_channelsPath, string.Concat(hashtags.Select(n => n + "\n")), bom: false);
             Say($"Channels: {string.Join(", ", _channels.Values.Select(c => c.Name).Distinct())}");
         }
         Save();

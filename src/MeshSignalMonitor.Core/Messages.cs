@@ -9,6 +9,10 @@ public sealed record Channel(string Name, byte[] Key)
 {
     public static readonly Channel Public = new("Public", Convert.FromBase64String("izOH6cXN6mrJ5e26oRXNcg=="));
 
+    /// <summary>A hashtag channel's key is worked out from its name, so the name is all that needs keeping.</summary>
+    public static Channel? FromHashtag(string name) =>
+        name.StartsWith('#') ? new(name, SHA256.HashData(Encoding.UTF8.GetBytes(name))[..16]) : null;
+
     public byte Hash => SHA256.HashData(Key)[0];
 }
 

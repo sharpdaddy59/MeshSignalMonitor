@@ -107,6 +107,7 @@ The `data` folder is ignored by git, as it holds other people's messages.
 | `routers.csv` | Summary per router, over all runs |
 | `messages.csv` | Channel messages, one row each, with every path a copy arrived by |
 | `sent.tsv` | Messages sent from the dashboard |
+| `channels.txt` | Names of the hashtag channels seen on the radio |
 | `packets.csv` | Every packet received (time, SNR, RSSI, raw bytes) |
 | `listening.csv` | When the radio was connected (start, end) |
 | `nodes.tsv` | Names learned from the contact list and from adverts |
@@ -118,7 +119,10 @@ To start fresh, move or rename the `data` folder while everything is stopped.
 ## Messages
 
 The monitor decodes the Public channel and every channel set up on the radio. Channel keys are read
-from the radio and held in memory only. `messages.csv` is rebuilt from `packets.csv`, so it includes
+from the radio and held in memory only. The names of hashtag channels are kept in `channels.txt`,
+because a hashtag channel's key comes from its name. That lets their messages and test results show
+while no radio is connected. Messages on private channels show only while a radio that has the
+channel is connected. `messages.csv` is rebuilt from `packets.csv`, so it includes
 earlier runs, and is written once the channels have been read. Direct messages cannot be decoded.
 Sender names are unverified, and `sent_time` comes from the sender's clock.
 

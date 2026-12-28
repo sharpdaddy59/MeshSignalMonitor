@@ -94,6 +94,24 @@ public class MeshViewTests
     }
 
     [Fact]
+    public void HashtagChannelsAreRememberedWithoutTheRadio()
+    {
+        var folder = Directory.CreateTempSubdirectory("msm-test-").FullName;
+        using (var first = new Recorder(folder))
+        {
+            first.SetChannel(0, "#hikers", Channel.FromHashtag("#hikers")!.Key);
+            first.SetChannel(1, "Family", new byte[16]);
+            first.SetChannel(2, "#renamed", new byte[16]); // a private key under a hashtag name
+            first.ChannelsLoaded();
+        }
+        Assert.Equal(["#hikers"], File.ReadAllLines(Path.Combine(folder, "channels.txt")));
+
+        using var later = new Recorder(folder);
+        Assert.Equal(["Public", "#hikers"], later.Snapshot().Channels);
+        Assert.Empty(later.Sendable());
+    }
+
+    [Fact]
     public void ChannelsAreListedBeforeTheyHaveMessages()
     {
         using var recorder = new Recorder(Directory.CreateTempSubdirectory("msm-test-").FullName);
