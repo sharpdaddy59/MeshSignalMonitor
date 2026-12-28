@@ -11,6 +11,9 @@
 }
 <TopBar />
 <h1 class="hide">Overview</h1>
+@if (!Feed.Picture.Radios.Any(r => r.Wanted)) { <GetStarted First="@(Available.Count == 0)" /> }
+@if (Available.Count > 0)
+{
 <Picker Changed="StateHasChanged" />
 @if (Runner.Current is { } test)
 {
@@ -92,6 +95,7 @@
     <p class="sub">Each repeated copy counts, because each one takes airtime.</p>
     <TrafficChart View="View" Range="_range" />
 </section>
+}
 @code {
     private static readonly (string, TimeSpan)[] Ranges =
         [("4 hours", TimeSpan.FromHours(4)), ("24 hours", TimeSpan.FromHours(24)), ("7 days", TimeSpan.FromDays(7))];

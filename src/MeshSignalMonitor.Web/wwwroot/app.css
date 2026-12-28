@@ -62,10 +62,12 @@ tr:last-child td { border-bottom: 0; }
 details.table { margin-top: 10px; } details.table > summary { color: var(--ink2); cursor: pointer; font-size: 13px; }
 
 .choices { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
-button { font: inherit; font-size: 13px; color: var(--ink2); background: none; border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+button, a.button { font: inherit; font-size: 13px; color: var(--ink2); background: none; border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
 button:hover { color: var(--ink); } button[aria-pressed=true] { color: var(--ink); border-color: var(--ink2); font-weight: 600; }
-button.primary, button.primary:hover { color: var(--on-accent); background: var(--accent); border-color: transparent; font-weight: 600; padding: 5px 16px; }
-button.primary:hover:enabled { filter: brightness(1.1); }
+button.primary, button.primary:hover, a.primary, a.primary:hover { color: var(--on-accent); background: var(--accent); border-color: transparent; font-weight: 600; padding: 5px 16px; }
+button.primary:hover:enabled, a.primary:hover { filter: brightness(1.1); }
+a.button { text-decoration: none; }
+.start { border-color: var(--accent); } .start p, .start ol { margin: 6px 0 12px; max-width: 70ch; } .start ol { padding-left: 20px; } .start li { margin: 4px 0; } .start .choices { gap: 8px; align-items: center; }
 
 .messages { max-height: 560px; overflow-y: scroll; margin: 8px 0; padding-right: 10px; }
 .chat { display: flex; flex-direction: column; } .chat .messages { flex: 1 1 0; min-height: 360px; max-height: none; } /* as tall as the card beside it */
@@ -136,3 +138,4 @@ p.legend { margin: 10px 0 0; } p.legend span { display: inline-flex; align-items
     .cols, .cols.even { grid-template-columns: minmax(0, 1fr); } .chat .messages { flex: none; min-height: 0; max-height: 560px; } .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
 @media (max-width: 600px) { .shots { grid-template-columns: repeat(5, 12px); } .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .meter { grid-template-columns: 1fr; gap: 2px; } .compare { font-size: 13px; } .routers .snr { display: block; } body { padding: 12px; } .wide { display: none; } }
+.start + .choices { margin-top: 12px; }

@@ -1,0 +1,43 @@
+@inherits LivePage
+@inject RadioHub Hub
+@* Shown on the overview while no radio is in use, so the next step is never a guess. *@
+<section class="card start">
+    @if (First)
+    {
+        <h2>Connect a radio to begin</h2>
+        <p>Mesh Signal Monitor listens through a MeshCore radio over Bluetooth and records what it hears.</p>
+        <ol>
+            <li>Pair the radio in Windows Bluetooth settings.</li>
+            <li>Close the MeshCore app on any phone or computer that is connected to it. A radio talks to one program at a time.</li>
+            <li>Find the radio here and connect it.</li>
+        </ol>
+    }
+    else
+    {
+        <h2>No radio is connected</h2>
+        <p>Nothing new is being recorded. What you see below is from earlier.</p>
+    }
+    <div class="choices">
+        @foreach (var r in Feed.Picture.Radios)
+        {
+            <button @key="r.Name" class="primary" disabled="@(_busy is not null)" @onclick="() => Connect(r.Name)">@(_busy == r.Name ? "Connecting…" : $"Connect {r.Name}")</button>
+        }
+        <a class="@(Feed.Picture.Radios.Count == 0 ? "button primary" : "button")" href="radios">@(Feed.Picture.Radios.Count == 0 ? "Find my radio" : "Find another radio")</a>
+    </div>
+    @if (_error is not null) { <p class="empty" role="alert">@_error</p> }
+</section>
+@code {
+    /// <summary>Nothing has been recorded yet, so explain from the start.</summary>
+    [Parameter] public bool First { get; set; }
+
+    private string? _busy, _error;
+
+    private async Task Connect(string name)
+    {
+        (_busy, _error) = (name, null);
+        try { await Hub.ConnectAsync(name); }
+        catch (Exception e) { _error = e.Message; }
+        _busy = null;
+        Feed.Refresh();
+    }
+}

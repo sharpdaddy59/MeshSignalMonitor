@@ -28,7 +28,8 @@ Disconnect the MeshCore app from the radio first, since a radio accepts one conn
     dashboard.cmd --no-radio       # look at recorded data without connecting
     dashboard.cmd --lan            # also reachable from other devices on the network (no password)
 
-The first time, it opens the **Radios** page: scan, then connect yours.
+The first time, it opens the **Radios** page: scan, then connect yours. While no radio is connected, the Overview
+says so and offers to connect the ones it knows.
 
 Closing the browser doesn't stop the logging. Ctrl+C in the console window does.
 
