@@ -1,7 +1,8 @@
 @page "/radios"
 @inherits LivePage
 @inject RadioHub Hub
-<header><h1><a href="/">MeshCore</a> / Radios</h1></header>
+<TopBar />
+<h1 class="hide">Radios</h1>
 
 <section class="card">
     <h2>My radios</h2>
@@ -14,7 +15,7 @@
                 <td><LinkMark Radio="r" /><div class="meta">@Detail(r)</div></td>
                 <td class="num">
                     @if (r.Wanted) { <button disabled="@Busy(r.Name)" @onclick="() => Run(r.Name, Hub.DisconnectAsync)">Disconnect</button> }
-                    else { <button disabled="@Busy(r.Name)" @onclick="() => Run(r.Name, Hub.ConnectAsync)">Connect</button> }
+                    else { <button class="primary" disabled="@Busy(r.Name)" @onclick="() => Run(r.Name, Hub.ConnectAsync)">Connect</button> }
                 </td>
             </tr>
         }
@@ -24,7 +25,7 @@
 <section class="card">
     <div class="row">
         <h2>Find radios</h2>
-        <button disabled="@_scanning" @onclick="Scan">@(_scanning ? "Scanning…" : "Scan")</button>
+        <button class="primary" disabled="@_scanning" @onclick="Scan">@(_scanning ? "Scanning…" : "Scan")</button>
     </div>
     <p class="sub">Looks for MeshCore radios within Bluetooth range for @ScanTime.TotalSeconds seconds. A radio in use by a phone or another program can't be seen.</p>
     @if (_found is { Count: 0 }) { <p class="empty">No MeshCore radios found.</p> }
@@ -42,7 +43,7 @@
                     <td class="num">
                         @if (known?.Wanted == true) { }
                         else if (!f.Paired) { <span class="meta">Pair it in Windows Bluetooth settings first, then scan again</span> }
-                        else { <button disabled="@Busy(f.Name)" @onclick="() => Run(f.Name, Hub.ConnectAsync)">Connect</button> }
+                        else { <button class="primary" disabled="@Busy(f.Name)" @onclick="() => Run(f.Name, Hub.ConnectAsync)">Connect</button> }
                     </td>
                 </tr>
             }

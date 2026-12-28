@@ -1,9 +1,27 @@
 @inherits LivePage
-<nav>
-    @foreach (var r in Feed.Picture.Radios.Where(r => r.Wanted))
-    {
-        <span @key="r.Name" data-tip="@LinkMark.Describe(r)"><LinkMark Radio="r" /></span>
-    }
-    <a href="tests">Tests</a>
-    <a href="radios">@(Feed.Picture.Radios.Any(r => r.Wanted) ? "Radios" : "No radio connected. Choose one")</a>
-</nav>
+@inject NavigationManager Nav
+@{
+    var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0];
+    var wanted = Feed.Picture.Radios.Where(r => r.Wanted).ToList();
+}
+<header class="bar">
+    <a class="brand" href="">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1" y="10" width="3" height="5" rx="1" /><rect x="6.5" y="6" width="3" height="9" rx="1" /><rect x="12" y="1" width="3" height="14" rx="1" /></svg>
+        Mesh Signal Monitor
+    </a>
+    <nav aria-label="Pages">
+        <a href="" aria-current="@Current(path.Length == 0 || path.StartsWith("router/", StringComparison.Ordinal))">Overview</a>
+        <a href="tests" aria-current="@Current(path == "tests")">Tests</a>
+        <a href="radios" aria-current="@Current(path == "radios")">Radios</a>
+    </nav>
+    <div class="links">
+        @foreach (var r in wanted)
+        {
+            <span @key="r.Name" class="chip" data-tip="@LinkMark.Describe(r)"><LinkMark Radio="r" Compact /></span>
+        }
+        @if (wanted.Count == 0) { <a class="chip" href="radios">No radio connected</a> }
+    </div>
+</header>
+@code {
+    private static string? Current(bool here) => here ? "page" : null;
+}

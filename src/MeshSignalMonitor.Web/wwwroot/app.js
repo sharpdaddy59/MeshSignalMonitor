@@ -34,9 +34,11 @@ new MutationObserver(follow).observe(document.body, { childList: true, subtree: 
 follow();
 
 // The tab title follows the page heading.
+const app = document.title;
 new MutationObserver(() => {
     const heading = document.querySelector('h1')?.textContent;
-    if (heading && document.title !== heading) document.title = heading;
+    const title = !heading || heading === 'Overview' ? app : `${heading} · ${app}`;
+    if (document.title !== title) document.title = title;
 }).observe(document.body, { childList: true, subtree: true, characterData: true });
 
 // Blazor reveals this element when the page can no longer update. Reload, but never in a loop.

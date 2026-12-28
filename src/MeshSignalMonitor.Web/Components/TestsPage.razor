@@ -6,7 +6,8 @@
     var all = Feed.Picture.All;
     var messages = Exchange.All(all.Data).DistinctBy(m => m.Text).ToDictionary(m => m.Text);
 }
-<header><h1><a href="/">MeshCore</a> / Tests</h1><Link /></header>
+<TopBar />
+<h1 class="hide">Tests</h1>
 
 @if (Runner.Current is { } run)
 {
@@ -45,7 +46,7 @@ else
                 <span>every</span>
                 <input type="number" min="@TestPlan.MinMinutes" max="@TestPlan.MaxMinutes" aria-label="Minutes between messages" @bind="_minutes" @bind:event="oninput" />
                 <span>minutes</span>
-                <button type="submit" disabled="@(plan.Problem() is not null)">Start</button>
+                <button type="submit" class="primary" disabled="@(plan.Problem() is not null)">Start</button>
             </form>
             <p class="sub">@(plan.Problem() ?? $"{plan.Total} {(plan.Total == 1 ? "message" : "messages")} in all, {(plan.Total == 1 ? "sent right away" : $"finished about {now + plan.Duration:ddd HH:mm}")}.")
                 @if (channels.Count == 0) { <text> These radios share no channel other than Public, which tests can't use.</text> }</p>

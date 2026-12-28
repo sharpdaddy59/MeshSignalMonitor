@@ -1,6 +1,7 @@
 @page "/"
 @inherits LivePage
 @inject TestRunner Runner
+@inject NavigationManager Nav
 @{
     var now = View.Now;
     var all = View.Data.Receptions;
@@ -8,10 +9,8 @@
     var main = rows.Where(r => r.Packets >= 5 && !r.Unclear).OrderBy(r => r.Flagged ? 0 : 1).ThenByDescending(r => r.Best).ToList();
     var rest = rows.Except(main).OrderByDescending(r => r.Packets).ToList();
 }
-<header>
-    <h1>MeshCore</h1>
-    <Link />
-</header>
+<TopBar />
+<h1 class="hide">Overview</h1>
 <Picker Changed="StateHasChanged" />
 @if (Runner.Current is { } test)
 {
@@ -41,7 +40,7 @@
         }
     </section>
 
-    <section class="card">
+    <section class="card chat">
         <h2>Messages</h2>
         @{
             var shown = Exchange.All(View.Data).Where(m => _channel is null || m.Text.Channel == _channel).TakeLast(200).ToList();
@@ -195,8 +194,8 @@
         <tbody>
             @foreach (var row in routers)
             {
-                <tr @key="row.Id">
-                    <td><a href="router/@row.Id">@row.Name</a></td>
+                <tr @key="row.Id" @onclick="@(() => Nav.NavigateTo($"router/{row.Id}"))">
+                    <td><a href="router/@row.Id" @onclick:stopPropagation="true">@row.Name</a></td>
                     @if (Radios.Count == 1)
                     {
                         var r = row.ByRadio[0]!;

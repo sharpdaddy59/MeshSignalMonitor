@@ -1,6 +1,8 @@
-<span class="health @Css"><span class="mark" aria-hidden="true">@Icon</span>@Radio.Name: @Word</span>
+@* In the top bar a connected radio shows only its name; any other state is spelled out. *@
+<span class="health @Css"><span class="mark" aria-hidden="true">@Icon</span>@Radio.Name<span class="@(Compact && Radio.Link.State == LinkState.Connected && Radio.Wanted ? "hide" : null)">: @Word</span></span>
 @code {
     [Parameter, EditorRequired] public RadioPicture Radio { get; set; } = null!;
+    [Parameter] public bool Compact { get; set; }
 
     private (string Icon, string Css, string Word) Look => (Radio.Wanted, Radio.Link.State) switch
     {

@@ -33,7 +33,7 @@ else
         <div class="line2">
             <input aria-label="Message" placeholder="@(to is null ? "Choose a channel first" : $"Message to {to}")" autocomplete="off" disabled="@_sending"
                    @bind="_text" @bind:event="oninput" />
-            <button type="submit" disabled="@(_sending || to is null || left < 0 || RadioLink.Tidy(_text).Length == 0)">@(_sending ? "Sending…" : "Send")</button>
+            <button type="submit" class="primary" disabled="@(_sending || to is null || left < 0 || RadioLink.Tidy(_text).Length == 0)">@(_sending ? "Sending…" : "Send")</button>
         </div>
         <span class="@(left < 0 ? "meta over" : "meta")">@(left < 0 ? $"{-left} too long" : $"{left} left")</span>
     </form>

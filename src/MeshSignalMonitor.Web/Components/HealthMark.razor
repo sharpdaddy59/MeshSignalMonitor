@@ -1,9 +1,14 @@
-@* Shape and word carry the state; color only supports them. *@
-<span class="health @Value.ToString().ToLowerInvariant()"><span class="mark" aria-hidden="true">@Icon</span>@Value</span>
+@* Shape and word carry the state; color only supports them. Normal is the quiet one, so the others stand out. *@
+<span class="health @Value.ToString().ToLowerInvariant() @(Pill ? "pill" : null)"><span class="mark" aria-hidden="true">@Icon</span><span class="@(Value == Health.Normal && !Full ? "hide" : null)">@Value</span></span>
 @code {
     [Parameter, EditorRequired] public Health Value { get; set; }
+
+    /// <summary>Always spell the word out, as part of a sentence.</summary>
+    [Parameter] public bool Full { get; set; }
+
+    private bool Pill => !Full && Value is Health.Fading or Health.Quiet;
     private string Icon => Value switch
     {
-        Health.Normal => "●", Health.Fading => "▼", Health.Quiet => "○", Health.Unclear => "?", _ => "…",
+        Health.Normal => "●", Health.Fading => "▼", Health.Quiet => "○", Health.Unclear => "?", _ => "◌",
     };
 }

@@ -3,7 +3,8 @@
 @{
     var router = View.Routers.FirstOrDefault(r => r.Id == View.Resolve(Id));
 }
-<header><h1><a href="/">MeshCore</a> / @(router?.Name ?? Id)</h1><Link /></header>
+<TopBar />
+<h1>@(router?.Name ?? Id)</h1>
 @if (router is null)
 {
     <p class="empty">This radio hasn't heard a router with ID @Id.</p>
@@ -30,7 +31,7 @@ else
             @if (mine is null) { <p class="empty">Never heard by this radio.</p> }
             else
             {
-                <p class="reason"><HealthMark Value="mine.Health" />. @mine.Reason</p>
+                <p class="reason"><HealthMark Value="mine.Health" Full />. @mine.Reason</p>
                 <div class="facts">
                     <div><span>Last @Math.Min(mine.Receptions.Count, RouterView.RecentCount) packets</span><strong>@Format.Db(mine.RecentSnr) dB</strong><small>overall @Format.Db(MeshView.Median(mine.Receptions.Select(r => r.Snr))) dB (SNR)</small></div>
                     <div><span>Received power</span><strong>@Format.Db(MeshView.Median(mine.Receptions.Select(r => (double)r.Rssi))).Replace(".0", "") dBm</strong><small>typical RSSI</small></div>
