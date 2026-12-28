@@ -9,15 +9,15 @@
                 {
                     <span @key="r.Radio">@r.Radio <b>@Share(r.Transmissions, Data.Transmissions)</b></span>
                 }
-                <span class="meta">of transmissions heard, last 24 hours</span>
+                <span class="meta">of transmissions heard, @Period</span>
             </p>
             <button aria-expanded="@(Open ? "true" : "false")" @onclick="() => Selection.CompareOpen = !Open">@(Open ? "Hide details" : "Details")</button>
         }
-        else { <p class="glance meta">Nothing heard by both in the last 24 hours yet.</p> }
+        else { <p class="glance meta">Nothing heard while these radios were all listening, @Period.</p> }
     </div>
     @if (Open && Data.Transmissions > 0)
     {
-        <p class="sub">Last 24 hours, counting only the @Format.Span(Data.Together) when these radios were all listening.</p>
+        <p class="sub">Counts only the @Format.Length(Data.Together) when these radios were all listening, @Period.</p>
         <div class="scroll"><table class="compare">
             <thead><tr><th>Radio</th><th>Packets heard <Info Text="A packet counts as heard if any copy of it got through." /></th><th>Transmissions heard <Info Text="Counts every copy, so it shows how much each radio really picks up." /></th><th class="num">Only this radio</th><th class="num">Signal on shared</th></tr></thead>
             <tbody>
@@ -37,6 +37,9 @@
 </section>
 @code {
     [Parameter, EditorRequired] public Comparison Data { get; set; } = null!;
+
+    /// <summary>The period compared, in a few words.</summary>
+    [Parameter, EditorRequired] public string Period { get; set; } = "";
 
     private bool Open => Selection.CompareOpen;
 

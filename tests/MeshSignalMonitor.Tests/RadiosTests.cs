@@ -16,7 +16,7 @@ public class RadiosTests
     {
         var a = Data(0, 60, Heard("A", 10, "a1b2", "01", 8), Heard("A", 11, "c3d4", "01"), Heard("A", 12, "a1b2", "02"));
         var b = Data(0, 60, Heard("B", 10.02, "a1b2", "01", 2));
-        var c = Merge.Compare([("A", a), ("B", b)], Start);
+        var c = Merge.Compare([("A", a), ("B", b)], Start, DateTimeOffset.MaxValue);
 
         Assert.Equal((3, 2, TimeSpan.FromHours(1)), (c.Transmissions, c.Packets, c.Together));
         Assert.Equal(new HeardBy("A", 3, 2, 2, 8), c.Radios[0]);
@@ -28,7 +28,7 @@ public class RadiosTests
     {
         var a = Data(0, 60, Heard("A", 10, "a1b2", "01"), Heard("A", 40, "a1b2", "02"));
         var b = Data(30, 90, Heard("B", 80, "a1b2", "03"));
-        var c = Merge.Compare([("A", a), ("B", b)], Start);
+        var c = Merge.Compare([("A", a), ("B", b)], Start, DateTimeOffset.MaxValue);
         Assert.Equal((1, TimeSpan.FromMinutes(30)), (c.Transmissions, c.Together));
         Assert.Equal(0, c.Radios[1].Transmissions);
     }

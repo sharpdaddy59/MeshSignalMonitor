@@ -10,6 +10,10 @@ public sealed record RouterView(
 
     public Reception Last => Receptions[^1];
     public double RecentSnr { get; } = MeshView.Median(Receptions.TakeLast(RecentCount).Select(r => r.Snr));
+
+    /// <summary>The typical packet over everything heard from it.</summary>
+    public double TypicalSnr => _typical ??= MeshView.Median(Receptions.Select(r => r.Snr));
+    private double? _typical;
 }
 
 /// <summary>What a snapshot means: routers identified, judged against their own past, and the state of the air.</summary>
@@ -22,6 +26,7 @@ public sealed class MeshView
     private const double ComfortableDb = 20;
 
     private readonly RouterNames _names;
+    private readonly DateTimeOffset _judgedSince;
 
     public Snapshot Data { get; }
     public DateTimeOffset Now { get; }
@@ -38,11 +43,16 @@ public sealed class MeshView
     public double Margin(double snr) => Math.Clamp((snr - Floor) / ComfortableDb, 0, 1);
 
     /// <param name="names">Shared by several radios, so that a router is the same one for all of them.</param>
-    public MeshView(Snapshot data, DateTimeOffset now, RouterNames? names = null)
+    /// <param name="judgedSince">
+    /// When the radio or its surroundings last changed. Routers are judged by what was heard since,
+    /// because what is normal for them may no longer be the same.
+    /// </param>
+    public MeshView(Snapshot data, DateTimeOffset now, RouterNames? names = null, DateTimeOffset judgedSince = default)
     {
         Data = data;
         Now = now;
         _names = names ?? new RouterNames(data);
+        _judgedSince = judgedSince;
 
         var hours = ListeningTime(DateTimeOffset.MinValue, now).TotalHours;
         TypicalPerHour = hours > 0 ? data.Receptions.Count / hours : 0;
@@ -52,31 +62,38 @@ public sealed class MeshView
             .Select((r, index) => (Reception: r, Index: index))
             .Where(x => x.Reception.RouterId is not null)
             .GroupBy(x => Resolve(x.Reception.RouterId!))
-            .Select(g => Judge(g.Key, g.Select(x => x.Reception).ToList(), g.First().Index, g.Last().Index))
+            .Select(g => Judge(g.Key, g.Select(x => x.Reception).ToList(),
+                g.Where(x => x.Reception.Time >= judgedSince).Select(x => x.Index).ToList()))
             .ToList();
     }
+
+    /// <summary>The same radio over part of the time only, with routers known by the same IDs and names.</summary>
+    public MeshView Within(DateTimeOffset from, DateTimeOffset to) => new(Data.Within(from, to), to < Now ? to : Now, _names);
 
     public string Resolve(string id) => _names.Resolve(id);
     public string NameOf(string id) => _names.NameOf(id);
     public string Describe(string id) => _names.Describe(id);
 
-    private RouterView Judge(string id, List<Reception> heard, int first, int last)
+    /// <param name="judged">Where in the list of everything received its packets are, as far as they count for its health.</param>
+    private RouterView Judge(string id, List<Reception> all, List<int> judged)
     {
-        var shortIds = heard.Count(r => r.RouterId!.Length < id.Length);
-        RouterView View(Health health, string reason) => new(id, NameOf(id), health, reason, heard, shortIds);
+        var shortIds = all.Count(r => r.RouterId!.Length < id.Length);
+        RouterView View(Health health, string reason) => new(id, NameOf(id), health, reason, all, shortIds);
 
         if (id.Length == 2 && _names.Candidates(id) is { Count: > 1 } names)
             return View(Health.Unclear, $"These packets carried only the short ID {id}, which fits {string.Join(", ", names)}.");
 
-        if (heard.Count < EnoughPackets)
-            return View(Health.Learning, $"Heard {heard.Count} of the {EnoughPackets} packets needed to know what is normal for it.");
+        if (judged.Count < EnoughPackets)
+            return View(Health.Learning, $"Heard {judged.Count} of the {EnoughPackets} packets needed to know what is normal for it"
+                + (_judgedSince == default ? "." : $", counting from the marker at {_judgedSince.ToLocalTime():ddd HH:mm}."));
 
         // Judged by what else arrived in the meantime, so a silent mesh does not make every router look dead.
-        var share = heard.Count / (double)(last - first + 1);
-        var expected = share * (Data.Receptions.Count - 1 - last);
+        var share = judged.Count / (double)(judged[^1] - judged[0] + 1);
+        var expected = share * (Data.Receptions.Count - 1 - judged[^1]);
         if (expected >= MissedPackets)
             return View(Health.Quiet, $"About {expected:0} packets would normally have come from it since it was last heard.");
 
+        var heard = judged.Select(i => Data.Receptions[i]).ToList();
         var usual = Median(heard.SkipLast(RouterView.RecentCount).Select(r => r.Snr));
         var recent = Median(heard.TakeLast(RouterView.RecentCount).Select(r => r.Snr));
         return usual - recent >= FadeDb

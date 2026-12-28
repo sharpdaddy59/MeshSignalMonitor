@@ -1,5 +1,5 @@
 @{
-    var from = To - Range;
+    var from = From;
     var slot = Range / Count;
     var counts = Counts(from, slot);
     var top = Math.Max(4, counts.Max(c => c.Sum()));
@@ -34,6 +34,7 @@
     {
         <span class="tick" style="left:@Format.Pct(at)">@label</span>
     }
+    <ChartMarks From="from" To="To" />
 </div>
 <details class="table">
     <summary>Show as table</summary>
@@ -53,9 +54,9 @@
     private static readonly string[] Kinds = ["Channel messages", "Direct messages", "Adverts", "Routing and acks", "Requests"];
 
     [Parameter, EditorRequired] public MeshView View { get; set; } = null!;
-    [Parameter, EditorRequired] public TimeSpan Range { get; set; }
-    // Ends on a round time where the slots allow, so that columns and labels fall on round times too.
-    private DateTimeOffset To => Format.RoundUp(View.Now, Range / Count);
+    [Parameter, EditorRequired] public DateTimeOffset From { get; set; }
+    [Parameter, EditorRequired] public DateTimeOffset To { get; set; }
+    private TimeSpan Range => To - From;
 
     private static int Kind(Packet p) => p.PayloadType switch { 5 or 6 => 0, 2 => 1, 4 => 2, 0 or 1 or 7 => 4, _ => 3 };
 

@@ -60,6 +60,28 @@ packet by the same path.
 With `--lan`, anyone on the network can also connect and disconnect radios, and send messages and
 start tests under your radio's name.
 
+### Periods and markers
+
+The buttons at the top of the Overview choose the period that every figure, table and chart covers:
+the last 4 hours, 24 hours, 7 days or 30 days, or everything recorded.
+
+When you change something, such as moving a radio or its antenna, select **Add marker** and say in a few
+words what changed. Leave the time empty to mark this moment, or fill it in for a change you made earlier.
+A marker can be about all radios or about one. Each marker then:
+
+- starts a new period in the **Markers and tests** list, running until the next marker, or until now,
+  so that what was recorded before and after the change isn't mixed together
+- shows as a line on the charts
+- restarts the router status for the radios it is about, since what is normal for a router may have changed
+
+Every test is in that list as a period too, and shows as a bar along the top of the charts. Looking back
+at a period that has ended, the signal shown for a router is its typical one in that period, and the
+status column is left out, since status is about now. The message list follows a marker's or a test's
+period, but not the fixed lengths of time.
+
+Nothing is deleted or moved by any of this. Markers are kept in `markers.tsv`, and removing one only
+removes the note.
+
 ### Sending
 
 The box under **Messages** sends to a channel from any connected radio. It is ready once the radio's
@@ -79,6 +101,9 @@ least one more repeater passed them on. It only knows what your own radios heard
 the same for every message: filled if it went further, half filled if it was only picked up, and empty
 if no repeat was heard.
 
+Under that, **Received during the test** shows what each radio heard while the test ran, and
+**Show this period on the Overview** opens the whole Overview for just that time.
+
 Every message is repeated all over the area, so a test is limited to 30 messages in all, at least 2
 minutes apart, and can't use the Public channel. Messages that weren't sent, or that the radio didn't
 confirm, are left out of the results. A test stops for good when you press Stop or close the dashboard.
@@ -96,6 +121,8 @@ When any router is fading or quiet, the **Need a look** tile is outlined. Select
 | Fading | Last 10 packets at least 4 dB weaker than usual |
 | Quiet | At least 8 packets overdue, judged by its usual share of what arrived since |
 | Unclear | Only a short ID was sent, and it fits several routers |
+
+After a marker, a router is judged only by what was heard since, so it starts again at Learning.
 
 These limits have only been tried on one mesh so far. If they don't suit yours, please open an issue.
 
@@ -130,7 +157,8 @@ The `data` folder is ignored by git, as it holds other people's messages.
 | `listening.csv` | When the radio was connected (start, end) |
 | `nodes.tsv` | Names learned from the contact list and from adverts |
 
-`tests.json`, next to `radios.json`, holds the tests and when each message was sent.
+`tests.json`, next to `radios.json`, holds the tests and when each message was sent. `markers.tsv`,
+in the same place, holds the markers (time, radio or empty for all, note).
 
 To start fresh, move or rename the `data` folder while everything is stopped.
 

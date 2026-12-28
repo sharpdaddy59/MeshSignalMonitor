@@ -14,6 +14,9 @@ public static class Format
         _ => $"{Math.Floor(t.TotalDays)} days",
     };
 
+    /// <summary>A length of time to the minute, where <see cref="Span"/> would round it down to whole hours.</summary>
+    public static string Length(TimeSpan t) => t.TotalHours is >= 1 and < 48 ? $"{Math.Floor(t.TotalHours)} h {t.Minutes} min" : Span(t);
+
     public static string Db(double value) => value.ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture).Replace('-', '\u2212');
 
     /// <summary>A CSS percentage.</summary>
@@ -23,8 +26,20 @@ public static class Format
 
     public static string Clock(DateTimeOffset t, TimeSpan range) => t.ToString(range.TotalDays > 1.5 ? "ddd HH:mm" : "HH:mm", CultureInfo.CurrentCulture);
 
+    /// <summary>A period in a few words, to follow a count: "last 24 hours", "in total", "this period".</summary>
+    public static string Short(Period period) =>
+        period.Rolling ? char.ToLowerInvariant(period.Label[0]) + period.Label[1..] : period.Key == "all" ? "in total" : "this period";
+
+    /// <summary>When a period started and ended, naming the day again only where it differs.</summary>
+    public static string When(Period period)
+    {
+        var from = period.From.ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture);
+        var to = period.Live ? "now" : period.To.ToString(period.To.Date == period.From.Date ? "HH:mm" : "ddd d MMM HH:mm", CultureInfo.CurrentCulture);
+        return period.From == DateTimeOffset.MinValue ? $"until {to}" : $"{from} to {to}";
+    }
+
     private static readonly TimeSpan[] TickSteps =
-        [.. new[] { 0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 168 }.Select(TimeSpan.FromHours)];
+        [.. new[] { 1, 5, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080 }.Select(m => TimeSpan.FromMinutes(m))];
 
     /// <summary>Round clock times within a period, as axis labels: how far along each one is, and its text.</summary>
     public static IReadOnlyList<(double At, string Label)> Ticks(DateTimeOffset from, DateTimeOffset to)

@@ -1,6 +1,6 @@
 @page "/tests"
 @inherits LivePage
-@inject TestRunner Runner
+@inject NavigationManager Nav
 @{
     var now = DateTimeOffset.Now;
     var all = Feed.Picture.All;
@@ -84,6 +84,24 @@ else
             </tbody>
         </table></div>
         <p class="legend"><span><i class="far"></i>Went further</span><span><i class="near"></i>Picked up only</span><span><i class="lost"></i>No repeats heard</span><span><i class="void"></i>Not counted</span></p>
+        @{
+            var during = Period.Of(r, now);
+            var heard = Heard(during);
+        }
+        @if (heard.Count > 0)
+        {
+            <h3>Received during the test <Info Text="What each radio heard from the first message until one interval after the last. Shares count only the time when these radios were all listening." /></h3>
+            <div class="scroll"><table class="narrow">
+                <thead><tr><th>Radio</th><th class="num">Listened</th><th class="num">Packets</th><th class="num">Routers heard</th>@if (heard.Any(h => h.Share is not null)) { <th class="num">Transmissions heard</th> }</tr></thead>
+                <tbody>
+                    @foreach (var h in heard)
+                    {
+                        <tr @key="h.Radio"><td>@h.Radio</td><td class="num">@Format.Length(h.Listened)</td><td class="num">@h.Packets.ToString("N0")</td><td class="num">@h.Routers</td>@if (heard.Any(x => x.Share is not null)) { <td class="num">@(h.Share is { } share ? share.ToString("0%", CultureInfo.InvariantCulture) : "")</td> }</tr>
+                    }
+                </tbody>
+            </table></div>
+            <p class="sub"><button @onclick="() => Show(during)">Show this period on the Overview</button></p>
+        }
         <details class="table">
             <summary>Every message (@r.Shots.Count)</summary>
             <table>
@@ -99,6 +117,24 @@ else
     private readonly HashSet<string> _without = [];
     private int? _count = 10, _minutes = 5; // null while the box is empty
     private string? _channel, _error;
+
+    private sealed record HeardThen(string Radio, TimeSpan Listened, int Packets, int Routers, double? Share);
+
+    /// <summary>What each radio that was listening received in a period.</summary>
+    private List<HeardThen> Heard(Period period)
+    {
+        var radios = Feed.Picture.Radios.Select(r => (r.Name, View: r.View.Within(period.From, period.To)))
+            .Where(r => r.View.Data.Listening.Count > 0).ToList();
+        var both = radios.Count > 1 ? Merge.Compare(radios.Select(r => (r.Name, r.View.Data)).ToList(), period.From, period.To) : null;
+        return radios.Select(r => new HeardThen(r.Name, r.View.ListeningTime(period.From, period.To), r.View.Data.Receptions.Count, r.View.Routers.Count,
+            both is { Transmissions: > 0 } ? (double)both.Radios.First(x => x.Radio == r.Name).Transmissions / both.Transmissions : null)).ToList();
+    }
+
+    private void Show(Period period)
+    {
+        (Selection.Radio, Selection.Period) = (null, period.Key);
+        Nav.NavigateTo("");
+    }
 
     private void Use(string radio, bool use) => _ = use ? _without.Remove(radio) : _without.Add(radio);
 

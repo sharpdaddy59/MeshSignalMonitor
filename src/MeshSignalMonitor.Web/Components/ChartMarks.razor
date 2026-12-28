@@ -1,0 +1,24 @@
+@* What happened during a chart's time: a line for each marker, and a bar along the top for each test. *@
+@inject MarkerLog Markers
+@inject TestRunner Runner
+@{
+    var now = DateTimeOffset.Now;
+    var range = To - From;
+}
+@foreach (var run in Runner.Runs)
+{
+    var test = Period.Of(run, now);
+    if (test.To <= From || test.From >= To) continue;
+    var (start, end) = (test.From > From ? test.From : From, test.To < To ? test.To : To);
+    <div @key="run.Number" class="during" style="left:@Format.Pct((start - From) / range);width:@Format.Pct((end - start) / range)"
+         data-tip="@($"Test {run.Number}\n{Format.When(test)}")"></div>
+}
+@foreach (var m in Markers.All.Where(m => m.Time >= From && m.Time <= To))
+{
+    <div @key="m.Time" class="flag" style="left:@Format.Pct((m.Time - From) / range)"
+         data-tip="@($"{m.Note}\n{m.Time.ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture)} · {m.Radio ?? "all radios"}")"></div>
+}
+@code {
+    [Parameter, EditorRequired] public DateTimeOffset From { get; set; }
+    [Parameter, EditorRequired] public DateTimeOffset To { get; set; }
+}

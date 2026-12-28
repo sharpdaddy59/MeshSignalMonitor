@@ -11,17 +11,12 @@
 }
 else
 {
-    var to = Format.RoundUp(View.Now, _range / 48); // 48 slots in the signal chart
-    var from = to - _range;
+    var scope = Scope;
+    var (from, to) = Span(scope, 48); // 48 slots in the signal chart
     var heard = router.Receptions;
     <div class="row pick">
         <Picker Changed="StateHasChanged" />
-        <div class="choices" role="group" aria-label="Time range">
-            @foreach (var (label, range) in Ranges)
-            {
-                <button @key="label" aria-pressed="@(_range == range ? "true" : "false")" @onclick="() => _range = range">@label</button>
-            }
-        </div>
+        <PeriodPicker Changed="StateHasChanged" />
     </div>
     @foreach (var radio in Radios)
     {
@@ -31,12 +26,13 @@ else
             @if (mine is null) { <p class="empty">Never heard by this radio.</p> }
             else
             {
+                var then = mine.Receptions.Where(r => r.Time >= scope.From && r.Time < scope.To).ToList();
                 <p class="reason"><HealthMark Value="mine.Health" Full />. @mine.Reason</p>
                 <div class="facts">
-                    <div><span>Last @Math.Min(mine.Receptions.Count, RouterView.RecentCount) packets</span><strong>@Format.Db(mine.RecentSnr) dB</strong><small>overall @Format.Db(MeshView.Median(mine.Receptions.Select(r => r.Snr))) dB (SNR)</small></div>
-                    <div><span>Received power</span><strong>@Format.Db(MeshView.Median(mine.Receptions.Select(r => (double)r.Rssi))).Replace(".0", "") dBm</strong><small>typical RSSI</small></div>
+                    <div><span>Typical signal, @Format.Short(scope)</span><strong>@(then.Count == 0 ? "Not heard" : Format.Db(MeshView.Median(then.Select(r => r.Snr))) + " dB")</strong><small>last @Math.Min(mine.Receptions.Count, RouterView.RecentCount) packets @Format.Db(mine.RecentSnr) dB (SNR)</small></div>
+                    <div><span>Received power, @Format.Short(scope)</span><strong>@(then.Count == 0 ? "Not heard" : Format.Db(MeshView.Median(then.Select(r => (double)r.Rssi))).Replace(".0", "") + " dBm")</strong><small>typical RSSI</small></div>
                     <div><span>Last heard</span><strong>@Format.Ago(View.Now - mine.Last.Time)</strong><small>first heard @mine.Receptions[0].Time.ToString("d MMM HH:mm")</small></div>
-                    <div><span>Packets</span><strong>@mine.Receptions.Count.ToString("N0")</strong><small>router ID @mine.Id</small></div>
+                    <div><span>Packets, @Format.Short(scope)</span><strong>@then.Count.ToString("N0")</strong><small>@mine.Receptions.Count.ToString("N0") in total · router ID @mine.Id</small></div>
                 </div>
                 <SignalChart Receptions="mine.Receptions" From="from" To="to" Label="@($"Signal at {radio.Name} over time")" />
             }
@@ -45,7 +41,7 @@ else
     <div class="cols even">
         <section class="card">
             <h2>Busiest hours</h2>
-            <p class="sub">Packets per hour of listening, by time of day.</p>
+            <p class="sub">Packets per hour of listening, by time of day, over everything recorded.</p>
             @{
                 var listened = View.ListeningByHour();
                 var rates = Enumerable.Range(0, 24).Select(h => listened[h] < .1 ? (double?)null : heard.Count(r => r.Time.Hour == h) / listened[h]).ToArray();
@@ -69,7 +65,7 @@ else
         </section>
         <section class="card">
             <h2>Where its packets come from</h2>
-            <p class="sub">The hop just before this router.</p>
+            <p class="sub">The hop just before this router, over everything recorded.</p>
             @{
                 var feeders = View.Feeders(router);
                 var most = feeders.Count == 0 ? 1 : feeders[0].Count;
@@ -91,6 +87,4 @@ else
 }
 @code {
     [Parameter] public string Id { get; set; } = "";
-    private static readonly (string, TimeSpan)[] Ranges = [("4 hours", TimeSpan.FromHours(4)), ("24 hours", TimeSpan.FromHours(24)), ("7 days", TimeSpan.FromDays(7)), ("30 days", TimeSpan.FromDays(30))];
-    private TimeSpan _range = TimeSpan.FromHours(24);
 }

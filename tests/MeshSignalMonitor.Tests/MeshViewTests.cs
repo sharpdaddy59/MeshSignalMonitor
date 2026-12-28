@@ -78,6 +78,19 @@ public class MeshViewTests
         Assert.Equal(Health.Fading, View(Many(0, 50, "a1b2", 9).Concat(Many(50, 10, "a1b2", 2))).Routers[0].Health);
 
     [Fact]
+    public void AfterAMarkerRoutersAreJudgedByWhatCameSince()
+    {
+        var heard = Many(0, 50, "a1b2", 9).Concat(Many(50, 40, "a1b2", 2)).ToList();
+        RouterView Since(int minute) => new MeshView(new Snapshot(heard, [], [], 0, [new Listening(Start, heard[^1].Time)], []),
+            heard[^1].Time, null, minute < 0 ? default : Start.AddMinutes(minute)).Routers[0];
+
+        Assert.Equal(Health.Fading, Since(-1).Health);
+        Assert.Equal(Health.Normal, Since(50).Health); // weaker than before the marker, but steady since
+        Assert.Equal(Health.Learning, Since(80).Health);
+        Assert.Equal(90, Since(80).Receptions.Count);
+    }
+
+    [Fact]
     public void RouterMissingWhileOthersAreHeardIsQuiet()
     {
         var view = View(Many(0, 40, "a1b2").Concat(Many(0, 100, "c3d4")));

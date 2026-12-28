@@ -8,14 +8,13 @@ public sealed record RadioPicture(string Name, LinkStatus Link, bool Wanted, Mes
 }
 
 /// <param name="All">What the radios heard between them.</param>
-/// <param name="Comparison">Null unless at least two radios listened at the same time in the last day.</param>
-public sealed record Picture(MeshView All, IReadOnlyList<RadioPicture> Radios, Comparison? Comparison);
+public sealed record Picture(MeshView All, IReadOnlyList<RadioPicture> Radios);
 
 /// <summary>Works out the current picture once and shares it with every open page.</summary>
-public sealed class Feed(RadioHub hub, TestRunner tests) : BackgroundService
+public sealed class Feed(RadioHub hub, TestRunner tests, MarkerLog markers) : BackgroundService
 {
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(3);
-    private volatile Picture _picture = Draw(hub.Radios);
+    private volatile Picture _picture = Draw(hub.Radios, markers);
 
     public Picture Picture => _picture;
     public event Action? Updated;
@@ -27,7 +26,7 @@ public sealed class Feed(RadioHub hub, TestRunner tests) : BackgroundService
         while (await timer.WaitForNextTickAsync(stop))
         {
             // Refresh now and then even when nothing arrives, so "5 min ago" keeps moving.
-            var state = hub.Radios.SelectMany(r => new object[] { r.Recorder.Version, r.Monitor.Status, r.Wanted, r.Monitor.Link is not null }).Append(tests.Runs).ToList();
+            var state = hub.Radios.SelectMany(r => new object[] { r.Recorder.Version, r.Monitor.Status, r.Wanted, r.Monitor.Link is not null }).Append(tests.Runs).Append(markers.All).ToList();
             if (state.SequenceEqual(last) && DateTimeOffset.Now - _picture.All.Now < TimeSpan.FromSeconds(15)) continue;
             last = state;
             Refresh();
@@ -36,33 +35,33 @@ public sealed class Feed(RadioHub hub, TestRunner tests) : BackgroundService
 
     public void Refresh()
     {
-        _picture = Draw(hub.Radios);
+        _picture = Draw(hub.Radios, markers);
         Updated?.Invoke();
     }
 
-    private static Picture Draw(IReadOnlyList<RadioHub.Radio> radios)
+    private static Picture Draw(IReadOnlyList<RadioHub.Radio> radios, MarkerLog markers)
     {
         var now = DateTimeOffset.Now;
         var data = radios.Select(r => (r.Name, Data: r.Recorder.Snapshot())).ToList();
         var combined = data.Count == 0 ? new Snapshot([], [], [], 0, [], []) : Merge.Combine(data.Select(d => d.Data).ToList());
         var names = new RouterNames(combined);
-        var day = now.AddDays(-1);
-        var recent = data.Where(d => d.Data.Listening.Any(l => l.End > day)).ToList();
-        var comparison = recent.Count < 2 ? null : Merge.Compare(recent, day);
         return new Picture(
-            new MeshView(combined, now, names),
-            radios.Zip(data, (r, d) => new RadioPicture(r.Name, r.Monitor.Status, r.Wanted, new MeshView(d.Data, now, names))
+            new MeshView(combined, now, names, markers.LastChange(null)),
+            radios.Zip(data, (r, d) => new RadioPicture(r.Name, r.Monitor.Status, r.Wanted, new MeshView(d.Data, now, names, markers.LastChange(r.Name)))
             {
                 Sending = r.Monitor.Link, Channels = r.Recorder.Sendable(),
-            }).ToList(),
-            comparison is { Together.TotalMinutes: >= 1 } ? comparison : null);
+            }).ToList());
     }
 }
 
-/// <summary>Which radio this browser tab is looking at, or null for all.</summary>
+/// <summary>What this browser tab is looking at.</summary>
 public sealed class Selection
 {
+    /// <summary>Null for all radios.</summary>
     public string? Radio { get; set; }
+
+    /// <summary>The key of the chosen <see cref="MeshSignalMonitor.Period"/>.</summary>
+    public string Period { get; set; } = MeshSignalMonitor.Period.Default;
 
     /// <summary>Whether the radio comparison shows its table.</summary>
     public bool CompareOpen { get; set; }

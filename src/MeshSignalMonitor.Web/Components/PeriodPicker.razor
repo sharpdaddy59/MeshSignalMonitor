@@ -1,0 +1,98 @@
+@* Chooses the period every figure on the page covers, and keeps the markers that periods are cut at. *@
+@inherits LivePage
+@{
+    var now = Feed.Picture.All.Now;
+    var scope = Scope;
+    var marked = Period.Between(Markers.All, Selection.Radio, now);
+    var tests = Period.During(Runner.Runs, now);
+}
+<div class="choices" role="group" aria-label="Period">
+    @foreach (var p in Period.Presets(now))
+    {
+        <button @key="p.Key" aria-pressed="@(scope.Key == p.Key ? "true" : "false")" @onclick="() => Choose(p.Key)">@p.Label.Replace("Last ", "")</button>
+    }
+    @if (marked.Count + tests.Count > 0)
+    {
+        <select class="@(scope.Preset ? null : "on")" aria-label="Period of a marker or a test" value="@(scope.Preset ? "" : scope.Key)" @onchange="e => Choose(e.Value as string is { Length: > 0 } key ? key : Period.Default)">
+            <option value="">Markers and tests</option>
+            @if (marked.Count > 0)
+            {
+                <optgroup label="Markers">
+                    @foreach (var p in marked) { <option @key="p.Key" value="@p.Key">@p.Label · @Format.When(p)</option> }
+                </optgroup>
+            }
+            @if (tests.Count > 0)
+            {
+                <optgroup label="Tests">
+                    @foreach (var p in tests) { <option @key="p.Key" value="@p.Key">@p.Label · @Format.When(p)</option> }
+                </optgroup>
+            }
+        </select>
+    }
+    <button aria-expanded="@(_open ? "true" : "false")" @onclick="() => _open = !_open">@(_open ? "Close markers" : Markers.All.Count == 0 ? "Add marker" : "Markers")</button>
+</div>
+@if (_open)
+{
+    <section class="card markers">
+        <h2>Markers <Info Text="Note when something changes, such as moving a radio or its antenna. Each marker starts a new period to look at and shows as a line on the charts. Routers are then judged as fading or quiet only by what was heard since." /></h2>
+        <form class="plan" @onsubmit="Add">
+            <input type="text" class="note" maxlength="@MarkerLog.MaxNote" placeholder="What changed? For example: Moved the antenna" aria-label="What changed" @bind="_note" @bind:event="oninput" />
+            <label>at <input type="datetime-local" aria-label="When. Leave empty for now." @bind="_time" /></label>
+            @if (Available.Count > 1)
+            {
+                <select aria-label="Which radio it is about" @bind="_radio">
+                    <option value="">All radios</option>
+                    @foreach (var r in Available) { <option @key="r.Name" value="@r.Name">@r.Name only</option> }
+                </select>
+            }
+            <button type="submit" class="primary" disabled="@string.IsNullOrWhiteSpace(_note)">Add marker</button>
+        </form>
+        <p class="sub">Leave the time empty to mark this moment.</p>
+        @if (_error is not null) { <p class="notice" role="alert">@_error</p> }
+        @if (Markers.All.Count > 0)
+        {
+            <table>
+                @foreach (var m in Markers.All.Reverse())
+                {
+                    <tr @key="m.Time">
+                        <td class="when">@m.Time.ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture)</td>
+                        <td>@m.Note</td>
+                        <td class="meta">@(m.Radio ?? "All radios")</td>
+                        <td class="num"><button aria-label="@($"Remove the marker {m.Note}")" @onclick="() => Remove(m)">Remove</button></td>
+                    </tr>
+                }
+            </table>
+        }
+    </section>
+}
+@code {
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private bool _open;
+    private string _note = "", _radio = "";
+    private DateTime? _time;
+    private string? _error;
+
+    private Task Choose(string key)
+    {
+        Selection.Period = key;
+        return Changed.InvokeAsync();
+    }
+
+    private Task Add()
+    {
+        var now = DateTimeOffset.Now;
+        var time = _time is { } local ? new DateTimeOffset(DateTime.SpecifyKind(local, DateTimeKind.Local)) : now;
+        _error = Markers.Add(time, _note, _radio.Length == 0 ? null : _radio, now);
+        if (_error is null) (_note, _time) = ("", null);
+        Feed.Refresh();
+        return Changed.InvokeAsync();
+    }
+
+    private Task Remove(Marker marker)
+    {
+        _error = Markers.Remove(marker);
+        Feed.Refresh();
+        return Changed.InvokeAsync();
+    }
+}

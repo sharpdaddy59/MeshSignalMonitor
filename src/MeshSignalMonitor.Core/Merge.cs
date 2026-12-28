@@ -55,11 +55,12 @@ public static class Merge
         };
     }
 
-    /// <summary>Compares radios over the time since <paramref name="from"/> when all of them were listening.</summary>
-    public static Comparison Compare(IReadOnlyList<(string Name, Snapshot Data)> radios, DateTimeOffset from)
+    /// <summary>Compares radios over the part of a period when all of them were listening.</summary>
+    public static Comparison Compare(IReadOnlyList<(string Name, Snapshot Data)> radios, DateTimeOffset from, DateTimeOffset to)
     {
         var together = radios.Select(r => (IReadOnlyList<Listening>)r.Data.Listening).Aggregate(Overlap)
-            .Where(l => l.End > from).Select(l => l.Start < from ? l with { Start = from } : l).ToList();
+            .Where(l => l.End > from && l.Start < to)
+            .Select(l => new Listening(l.Start > from ? l.Start : from, l.End < to ? l.End : to)).ToList();
         var next = 0;
         bool Listened(DateTimeOffset t)
         {
@@ -67,7 +68,7 @@ public static class Merge
             return next < together.Count && together[next].Start <= t;
         }
 
-        var heard = Transmissions(radios.SelectMany(r => r.Data.Receptions.Where(x => x.Time >= from)))
+        var heard = Transmissions(radios.SelectMany(r => r.Data.Receptions.Where(x => x.Time >= from && x.Time < to)))
             .Where(g => Listened(g[0].Time)).ToList();
         var byAll = heard.Where(g => g.Count == radios.Count).ToList();
 
