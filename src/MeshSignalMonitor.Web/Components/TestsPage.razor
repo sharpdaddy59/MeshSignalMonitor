@@ -1,0 +1,146 @@
+@page "/tests"
+@inherits LivePage
+@inject TestRunner Runner
+@{
+    var now = DateTimeOffset.Now;
+    var all = Feed.Picture.All;
+    var messages = Exchange.All(all.Data).DistinctBy(m => m.Text).ToDictionary(m => m.Text);
+}
+<header><h1><a href="/">MeshCore</a> / Tests</h1><Link /></header>
+
+@if (Runner.Current is { } run)
+{
+    <section class="card">
+        <div class="row">
+            <h2>Test @run.Number is running</h2>
+            <button @onclick="Stop">Stop</button>
+        </div>
+        <p class="sub">@run.Shots.Count of @run.Plan.Total sent. @Next(run, now)</p>
+    </section>
+}
+else
+{
+    var ready = Feed.Picture.Radios.Where(r => r.Sending is not null).ToList();
+    var plan = Plan(ready);
+    var channels = Channels(ready);
+    <section class="card">
+        <h2>New test</h2>
+        <p class="sub">Sends numbered messages at regular intervals and shows which repeaters picked them up. Radios take turns, so they face the same conditions. Longer gaps tell you more.</p>
+        @if (ready.Count == 0) { <p class="empty">Connect a radio first, and wait until its channels have been read.</p> }
+        else
+        {
+            <form class="plan" @onsubmit="Start">
+                <span>Send</span>
+                <input type="number" min="1" max="@TestPlan.MaxMessages" aria-label="Messages from each radio" @bind="_count" @bind:event="oninput" />
+                <span>messages from each of</span>
+                @foreach (var r in ready)
+                {
+                    <label @key="r.Name"><input type="checkbox" checked="@(!_without.Contains(r.Name))" @onchange="e => Use(r.Name, e.Value is true)" /> @r.Name</label>
+                }
+                <span>on</span>
+                <select aria-label="Channel" value="@plan.Channel" @onchange="e => _channel = (string?)e.Value">
+                    <option value="">Choose a channel</option>
+                    @foreach (var c in channels) { <option @key="c" value="@c">@c</option> }
+                </select>
+                <span>every</span>
+                <input type="number" min="@TestPlan.MinMinutes" max="@TestPlan.MaxMinutes" aria-label="Minutes between messages" @bind="_minutes" @bind:event="oninput" />
+                <span>minutes</span>
+                <button type="submit" disabled="@(plan.Problem() is not null)">Start</button>
+            </form>
+            <p class="sub">@(plan.Problem() ?? $"{plan.Total} {(plan.Total == 1 ? "message" : "messages")} in all, {(plan.Total == 1 ? "sent right away" : $"finished about {now + plan.Duration:ddd HH:mm}")}.")
+                @if (channels.Count == 0) { <text> These radios share no channel other than Public, which tests can't use.</text> }</p>
+        }
+    </section>
+}
+@if (_error is not null) { <p class="notice" role="alert">@_error</p> }
+
+@foreach (var r in Runner.Runs.Reverse())
+{
+    var result = TestResult.Of(r, messages, all.Resolve, now);
+    <section class="card" @key="r.Number">
+        <h2>Test @r.Number</h2>
+        <p class="sub">@r.Started.ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture) on @r.Plan.Channel, one message every @r.Plan.Minutes minutes@(Ending(r))</p>
+        <div class="scroll"><table class="results">
+            <thead><tr><th>Radio</th><th>Picked up</th><th data-tip="Passed on by at least one more repeater after the first.
+Counts only what your radios heard.">Went further</th><th>First repeaters</th></tr></thead>
+            <tbody>
+                @foreach (var x in result.Radios)
+                {
+                    <tr @key="x.Radio">
+                        <td>@x.Radio<div class="meta">@(x.IdSizes.Length > 0 ? x.IdSizes + " IDs" : "")</div></td>
+                        <td>@Share(x.PickedUp, x.Counted)@if (x.NotCounted > 0) { <div class="meta">@x.NotCounted not sent or uncertain</div> }</td>
+                        <td>@Share(x.WentFurther, x.Counted)</td>
+                        <td>@(x.FirstRouters.Count == 0 ? "none" : string.Join(", ", x.FirstRouters.Select(f => $"{all.Describe(f.Id)} ({f.Count})")))</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+        <details class="table">
+            <summary>Every message (@r.Shots.Count)</summary>
+            <table>
+                @foreach (var s in result.Shots)
+                {
+                    <tr @key="s.Shot.Label"><td class="num">@s.Shot.Time.ToString("HH:mm")</td><td>@s.Shot.Radio</td><td>@s.Shot.Label</td><td>@Outcome(s)</td></tr>
+                }
+            </table>
+        </details>
+    </section>
+}
+@code {
+    private readonly HashSet<string> _without = [];
+    private int? _count = 10, _minutes = 5; // null while the box is empty
+    private string? _channel, _error;
+
+    private void Use(string radio, bool use) => _ = use ? _without.Remove(radio) : _without.Add(radio);
+
+    /// <summary>Channels that every chosen radio has.</summary>
+    private List<string> Channels(List<RadioPicture> ready)
+    {
+        var chosen = ready.Where(r => !_without.Contains(r.Name)).ToList();
+        return chosen.Count == 0 ? [] : chosen.Select(r => (IEnumerable<string>)r.Channels).Aggregate((a, b) => a.Intersect(b)).Where(TestPlan.Allows).ToList();
+    }
+
+    private TestPlan Plan(List<RadioPicture> ready)
+    {
+        var channels = Channels(ready);
+        return new TestPlan(ready.Select(r => r.Name).Where(n => !_without.Contains(n)).ToList(), _channel is { } channel && channels.Contains(channel) ? channel : "", _count ?? 0, _minutes ?? 0);
+    }
+
+    private void Start()
+    {
+        _error = Runner.Start(Plan(Feed.Picture.Radios.Where(r => r.Sending is not null).ToList()));
+        Feed.Refresh();
+    }
+
+    private void Stop()
+    {
+        Runner.Stop();
+        Feed.Refresh();
+    }
+
+    private string Next(TestRun run, DateTimeOffset now)
+    {
+        if (run.Shots.Count == run.Plan.Total) return "";
+        var radio = run.Plan.Radios[run.Shots.Count % run.Plan.Radios.Count];
+        var wait = Runner.NextAt - now;
+        return wait.TotalSeconds < 1 ? $"Sending from {radio} now." : $"Next from {radio} at {Runner.NextAt:HH:mm}, in {Format.Span(wait)}.";
+    }
+
+    private static string Ending(TestRun run) => run.State switch
+    {
+        TestState.Running => ". Still running.",
+        TestState.Stopped => $". Stopped after {run.Shots.Count} of {run.Plan.Total}.",
+        TestState.Interrupted => $". Cut short after {run.Shots.Count} of {run.Plan.Total}, because the dashboard closed.",
+        _ => ".",
+    };
+
+    private static string Share(int part, int whole) => whole == 0 ? "nothing yet" : $"{part} of {whole}";
+
+    private string Outcome(ShotResult s) => s.Outcome switch
+    {
+        ShotOutcome.NotCounted => $"Not counted. {s.Shot.Error}",
+        ShotOutcome.Waiting => "Listening for repeats…",
+        ShotOutcome.NoRepeats => "No repeats heard",
+        _ => "✓ " + string.Join(", ", s.FirstRouters.Select(Feed.Picture.All.Describe)) + $" · {(s.Hops == 1 ? "1 hop" : $"up to {s.Hops} hops")}",
+    };
+}

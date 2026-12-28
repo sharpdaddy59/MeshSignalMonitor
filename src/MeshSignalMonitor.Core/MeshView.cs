@@ -48,6 +48,7 @@ public sealed class MeshView
 
     public string Resolve(string id) => _names.Resolve(id);
     public string NameOf(string id) => _names.NameOf(id);
+    public string Describe(string id) => _names.Describe(id);
 
     private RouterView Judge(string id, List<Reception> heard, int first, int last)
     {

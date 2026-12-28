@@ -22,7 +22,7 @@ public sealed class RadioMonitor(string device, Recorder recorder, TimeSpan save
     public RadioLink? Link => _link;
 
     /// <summary>Transmits a message on the mesh. Throws an IOException with the reason if that failed.</summary>
-    public async Task SendAsync(string channel, string text)
+    public async Task<SentMessage> SendAsync(string channel, string text)
     {
         await _sending.WaitAsync();
         try
@@ -43,7 +43,9 @@ public sealed class RadioMonitor(string device, Recorder recorder, TimeSpan save
             {
                 throw new IOException("The connection was lost while sending. The message may or may not have been sent.", e);
             }
-            recorder.RecordSent(new SentMessage(now, device, new GroupText(channel, stamp, link.Sender, text), link.IdBytes));
+            var sent = new SentMessage(now, device, new GroupText(channel, stamp, link.Sender, text), link.IdBytes);
+            recorder.RecordSent(sent);
+            return sent;
         }
         finally { _sending.Release(); }
     }

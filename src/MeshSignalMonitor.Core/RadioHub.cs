@@ -62,8 +62,12 @@ public sealed class RadioHub(RadioStore store) : IAsyncDisposable
     }
 
     /// <summary>Sends a channel message. Throws an IOException with the reason if that failed.</summary>
-    public Task SendAsync(string name, string channel, string text) =>
+    public Task<SentMessage> SendAsync(string name, string channel, string text) =>
         _radios.FirstOrDefault(r => r.Name == name)?.Monitor.SendAsync(channel, text) ?? throw new IOException($"There is no radio {name}.");
+
+    /// <summary>Whether the radio is connected and has the channel.</summary>
+    public bool CanSend(string name, string channel) =>
+        _radios.FirstOrDefault(r => r.Name == name) is { Monitor.Link: not null } radio && radio.Recorder.SlotOf(channel) is not null;
 
     private Radio Open(KnownRadio known)
     {

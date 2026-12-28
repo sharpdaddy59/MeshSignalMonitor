@@ -1,5 +1,6 @@
 @page "/"
 @inherits LivePage
+@inject TestRunner Runner
 @{
     var now = View.Now;
     var all = View.Data.Receptions;
@@ -12,6 +13,10 @@
     <Link />
 </header>
 <Picker Changed="StateHasChanged" />
+@if (Runner.Current is { } test)
+{
+    <p class="notice">Test @test.Number is running: @test.Shots.Count of @test.Plan.Total messages sent. <a href="tests">Open</a></p>
+}
 @foreach (var notice in Silences())
 {
     <p class="notice">▲ @notice</p>
@@ -92,7 +97,6 @@
     private static readonly (string, TimeSpan)[] Ranges =
         [("4 hours", TimeSpan.FromHours(4)), ("24 hours", TimeSpan.FromHours(24)), ("7 days", TimeSpan.FromDays(7))];
 
-    private static readonly TimeSpan RepeatWait = TimeSpan.FromSeconds(30);
     private TimeSpan _range = TimeSpan.FromHours(24);
     private string? _channel;
 
@@ -109,7 +113,7 @@
         var repeats = Merge.Transmissions(m.Copies.Where(c => c.Packet.Hops > 0)).Count;
         if (repeats > 0)
             return $"✓ Picked up by {string.Join(", ", m.FirstRouters.Select(View.NameOf))} · {repeats} {(repeats == 1 ? "repeat" : "repeats")} heard{ids}";
-        return (View.Now - m.Time < RepeatWait ? "Sent, listening for repeats…" : "Sent, no repeats heard") + ids;
+        return (View.Now - m.Time < TestResult.RepeatWait ? "Sent, listening for repeats…" : "Sent, no repeats heard") + ids;
     }
 
     private string Copies(Exchange m)

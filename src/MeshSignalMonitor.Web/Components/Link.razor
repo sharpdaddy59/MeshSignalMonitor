@@ -4,5 +4,6 @@
     {
         <span @key="r.Name" data-tip="@LinkMark.Describe(r)"><LinkMark Radio="r" /></span>
     }
+    <a href="tests">Tests</a>
     <a href="radios">@(Feed.Picture.Radios.Any(r => r.Wanted) ? "Radios" : "No radio connected. Choose one")</a>
 </nav>

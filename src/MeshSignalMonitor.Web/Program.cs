@@ -27,6 +27,7 @@ for (var i = 0; i < options.Length; i += 2)
 var store = new RadioStore(folder);
 if (device is not null) store.SetConnect(store.GetOrAdd(device).Name, true);
 await using var hub = new RadioHub(store);
+await using var tests = new TestRunner(hub, folder); // closes before the hub does
 try { await hub.StartAsync(connect: !args.Contains("--no-radio")); }
 catch (IOException e)
 {
@@ -42,6 +43,7 @@ builder.Logging.SetMinimumLevel(LogLevel.Warning);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddSingleton(hub);
+builder.Services.AddSingleton(tests);
 builder.Services.AddScoped<Selection>();
 builder.Services.AddSingleton<Feed>();
 builder.Services.AddHostedService(s => s.GetRequiredService<Feed>());

@@ -58,10 +58,10 @@ public class SendingTests
         using (var recorder = new Recorder(folder, "A"))
         {
             recorder.RecordSent(Sent("one: two"));
-            recorder.Record(Stamp.AddSeconds(2), 5, -90, Repeat("Me: one: two", "772b"));
-            recorder.Record(Stamp.AddSeconds(3), 5, -90, Repeat("Me: one: two", "772ba5e4"));
-            recorder.Record(Stamp.AddSeconds(4), 5, -90, Repeat("Me: one: two", "3b039a74"));
-            recorder.Record(Stamp.AddSeconds(5), 5, -90, Repeat("Someone: else", "9a74"));
+            recorder.Record(Stamp.AddSeconds(2), 5, -90, Repeat("Me: one: two", "b6c7"));
+            recorder.Record(Stamp.AddSeconds(3), 5, -90, Repeat("Me: one: two", "b6c7d8e9"));
+            recorder.Record(Stamp.AddSeconds(4), 5, -90, Repeat("Me: one: two", "e501a1b2"));
+            recorder.Record(Stamp.AddSeconds(5), 5, -90, Repeat("Someone: else", "a1b2"));
             Check(recorder.Snapshot());
         }
         using var reopened = new Recorder(folder, "A");
@@ -73,7 +73,7 @@ public class SendingTests
             Assert.Equal(2, all.Count);
             Assert.Equal(2, all[0].Sent!.IdBytes);
             Assert.Equal(3, all[0].Copies.Count);
-            Assert.Equal(["772b", "3b03"], all[0].FirstRouters);
+            Assert.Equal(["b6c7", "e501"], all[0].FirstRouters);
             Assert.Null(all[1].Sent);
         }
     }

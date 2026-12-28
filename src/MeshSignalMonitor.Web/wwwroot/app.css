@@ -54,7 +54,10 @@ button:hover { color: var(--ink); } button[aria-pressed=true] { color: var(--ink
 .send { border-top: 1px solid var(--grid); padding-top: 10px; }
 .send .fields { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--ink2); font-size: 13px; }
 .send .line2 { display: flex; gap: 8px; margin: 8px 0 4px; }
-.send select, .send input { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 4px 8px; max-width: 100%; }
+.plan { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.plan input[type=number] { width: 72px; }
+.results td { vertical-align: top; } .results td:last-child { min-width: 180px; }
+.send select, .send input, .plan select, .plan input[type=number] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 4px 8px; max-width: 100%; }
 .send input { flex: 1; min-width: 0; padding: 7px 10px; }
 .send .over { color: var(--critical); font-weight: 600; }
 .meta { color: var(--ink2); font-size: 13px; } .meta b { color: var(--ink); }

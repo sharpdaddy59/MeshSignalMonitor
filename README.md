@@ -9,8 +9,10 @@ web dashboard:
 - **Traffic** over time, by packet type
 - **Radio comparison:** what one radio hears and another misses
 - **Sending** channel messages, and which repeaters picked them up
+- **Tests** that send numbered messages at intervals, to compare radios, antennas or times of day
 
-It transmits only when you press Send, and never changes your radio's settings.
+It transmits only when you press Send or while a test you started is running, and never changes your
+radio's settings.
 
 ## Requirements
 
@@ -39,8 +41,8 @@ With two or more, the main page shows each router's signal at every radio, and c
 the time they were all listening. A transmission counts as shared when both received exactly the same
 packet by the same path.
 
-With `--lan`, anyone on the network can also connect and disconnect radios, and send messages under
-your radio's name.
+With `--lan`, anyone on the network can also connect and disconnect radios, and send messages and
+start tests under your radio's name.
 
 ### Sending
 
@@ -51,6 +53,17 @@ Each sent message then shows which repeaters picked it up: the first ID in the p
 radios hear. "No repeats heard" doesn't prove that it failed, as a repeater may be out of your radios'
 hearing. The box also shows how many bytes per router ID the radio uses. Repeaters with firmware older
 than 1.14 drop packets with more than 1.
+
+### Tests
+
+The **Tests** page sends numbered messages such as `T3 A4/10` (test 3, first radio, message 4 of 10) at
+regular intervals. Several radios take turns, so they face the same conditions. For each radio it shows
+how many messages were picked up, by which repeaters, and how many went further, which means that at
+least one more repeater passed them on. It only knows what your own radios heard.
+
+Every message is repeated all over the area, so a test is limited to 30 messages in all, at least 2
+minutes apart, and can't use the Public channel. Messages that weren't sent, or that the radio didn't
+confirm, are left out of the results. A test stops for good when you press Stop or close the dashboard.
 
 `--device`, `--data`, `--port` and `--no-browser` are also accepted.
 
@@ -63,6 +76,8 @@ than 1.14 drop packets with more than 1.
 | Fading | Last 10 packets at least 4 dB weaker than usual |
 | Quiet | At least 8 packets overdue, judged by its usual share of what arrived since |
 | Unclear | Only a short ID was sent, and it fits several routers |
+
+These limits have only been tried on one mesh so far. If they don't suit yours, please open an issue.
 
 Many packets carry only a 1-byte router ID. The dashboard counts them towards a router when it
 is the only one heard that fits. `routers.csv` keeps every ID exactly as received.
@@ -90,6 +105,8 @@ The `data` folder is ignored by git, as it holds other people's messages.
 | `packets.csv` | Every packet received (time, SNR, RSSI, raw bytes) |
 | `listening.csv` | When the radio was connected (start, end) |
 | `nodes.tsv` | Names learned from the contact list and from adverts |
+
+`tests.json`, next to `radios.json`, holds the tests and when each message was sent.
 
 To start fresh, move or rename the `data` folder while everything is stopped.
 

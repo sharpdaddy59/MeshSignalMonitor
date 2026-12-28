@@ -19,8 +19,8 @@ public class MeshViewTests
     [Fact]
     public void ShortIdJoinsTheOnlyRouterItFits()
     {
-        var router = Assert.Single(View([Heard(0, "9a74"), Heard(1, "9a")]).Routers);
-        Assert.Equal(("9a74", 2, 1), (router.Id, router.Receptions.Count, router.ShortIdPackets));
+        var router = Assert.Single(View([Heard(0, "a1b2"), Heard(1, "a1")]).Routers);
+        Assert.Equal(("a1b2", 2, 1), (router.Id, router.Receptions.Count, router.ShortIdPackets));
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public class MeshViewTests
     public void FeedersAreGroupedByNameWhateverTheIdLength()
     {
         Reception Path(string hex) => new(Start, "A", 5, -90, Packet.TryParse(Convert.FromHexString(hex))!);
-        var view = View([Path("1542" + "aabb9a74" + "00"), Path("1502" + "aa9a" + "00"), Path("1541" + "9a74" + "00")],
+        var view = View([Path("1542" + "aabba1b2" + "00"), Path("1502" + "aaa1" + "00"), Path("1541" + "a1b2" + "00")],
             new Node("aabbcc", NodeType.Repeater, "Hill"));
         Assert.Equal([("Hill", 2), (null, 1)], view.Feeders(Assert.Single(view.Routers)));
     }
@@ -48,29 +48,29 @@ public class MeshViewTests
         var nodes = Enumerable.Range(0, 2000).Select(i => new Node($"{i:x4}ff", NodeType.Repeater, $"R{i}")).ToArray();
         for (var round = 0; round < 10; round++)
         {
-            var view = View([Heard(0, "9a74")], nodes);
+            var view = View([Heard(0, "a1b2")], nodes);
             Parallel.For(0, 4000, i => Assert.Equal($"R{i % 2000}", view.NameOf($"{i % 2000:x4}")));
         }
     }
 
     [Fact]
     public void FewPacketsMeansStillLearning() =>
-        Assert.Equal(Health.Learning, View(Many(0, 10, "9a74")).Routers[0].Health);
+        Assert.Equal(Health.Learning, View(Many(0, 10, "a1b2")).Routers[0].Health);
 
     [Fact]
     public void SteadyRouterIsNormalEvenWhenWeak() =>
-        Assert.Equal(Health.Normal, View(Many(0, 60, "9a74", -8)).Routers[0].Health);
+        Assert.Equal(Health.Normal, View(Many(0, 60, "a1b2", -8)).Routers[0].Health);
 
     [Fact]
     public void DropAgainstItsOwnPastIsFading() =>
-        Assert.Equal(Health.Fading, View(Many(0, 50, "9a74", 9).Concat(Many(50, 10, "9a74", 2))).Routers[0].Health);
+        Assert.Equal(Health.Fading, View(Many(0, 50, "a1b2", 9).Concat(Many(50, 10, "a1b2", 2))).Routers[0].Health);
 
     [Fact]
     public void RouterMissingWhileOthersAreHeardIsQuiet()
     {
-        var view = View(Many(0, 40, "9a74").Concat(Many(0, 100, "038d")));
-        Assert.Equal(Health.Quiet, view.Routers.Single(r => r.Id == "9a74").Health);
-        Assert.Equal(Health.Normal, view.Routers.Single(r => r.Id == "038d").Health);
+        var view = View(Many(0, 40, "a1b2").Concat(Many(0, 100, "c3d4")));
+        Assert.Equal(Health.Quiet, view.Routers.Single(r => r.Id == "a1b2").Health);
+        Assert.Equal(Health.Normal, view.Routers.Single(r => r.Id == "c3d4").Health);
     }
 
     [Fact]
@@ -87,9 +87,9 @@ public class MeshViewTests
         using var recorder = new Recorder(Directory.CreateTempSubdirectory("msm-test-").FullName);
         Assert.Equal(["Public"], recorder.Snapshot().Channels);
         recorder.SetChannel(0, "Public", Channel.Public.Key);
-        recorder.SetChannel(1, "#wardriving", new byte[16]);
+        recorder.SetChannel(1, "#hikers", new byte[16]);
         recorder.SetChannel(2, "", new byte[16]);
-        Assert.Equal(["Public", "#wardriving"], recorder.Snapshot().Channels);
+        Assert.Equal(["Public", "#hikers"], recorder.Snapshot().Channels);
     }
 
     [Fact]

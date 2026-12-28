@@ -12,7 +12,7 @@ public sealed record RadioPicture(string Name, LinkStatus Link, bool Wanted, Mes
 public sealed record Picture(MeshView All, IReadOnlyList<RadioPicture> Radios, Comparison? Comparison);
 
 /// <summary>Works out the current picture once and shares it with every open page.</summary>
-public sealed class Feed(RadioHub hub) : BackgroundService
+public sealed class Feed(RadioHub hub, TestRunner tests) : BackgroundService
 {
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(3);
     private volatile Picture _picture = Draw(hub.Radios);
@@ -27,7 +27,7 @@ public sealed class Feed(RadioHub hub) : BackgroundService
         while (await timer.WaitForNextTickAsync(stop))
         {
             // Refresh now and then even when nothing arrives, so "5 min ago" keeps moving.
-            var state = hub.Radios.SelectMany(r => new object[] { r.Recorder.Version, r.Monitor.Status, r.Wanted, r.Monitor.Link is not null }).ToList();
+            var state = hub.Radios.SelectMany(r => new object[] { r.Recorder.Version, r.Monitor.Status, r.Wanted, r.Monitor.Link is not null }).Append(tests.Runs).ToList();
             if (state.SequenceEqual(last) && DateTimeOffset.Now - _picture.All.Now < TimeSpan.FromSeconds(15)) continue;
             last = state;
             Refresh();

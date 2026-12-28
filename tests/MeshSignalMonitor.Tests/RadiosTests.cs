@@ -14,8 +14,8 @@ public class RadiosTests
     [Fact]
     public void ComparisonCountsSharedAndMissed()
     {
-        var a = Data(0, 60, Heard("A", 10, "9a74", "01", 8), Heard("A", 11, "038d", "01"), Heard("A", 12, "9a74", "02"));
-        var b = Data(0, 60, Heard("B", 10.02, "9a74", "01", 2));
+        var a = Data(0, 60, Heard("A", 10, "a1b2", "01", 8), Heard("A", 11, "c3d4", "01"), Heard("A", 12, "a1b2", "02"));
+        var b = Data(0, 60, Heard("B", 10.02, "a1b2", "01", 2));
         var c = Merge.Compare([("A", a), ("B", b)], Start);
 
         Assert.Equal((3, 2, TimeSpan.FromHours(1)), (c.Transmissions, c.Packets, c.Together));
@@ -26,8 +26,8 @@ public class RadiosTests
     [Fact]
     public void TimeWhenOnlyOneListenedIsNotCounted()
     {
-        var a = Data(0, 60, Heard("A", 10, "9a74", "01"), Heard("A", 40, "9a74", "02"));
-        var b = Data(30, 90, Heard("B", 80, "9a74", "03"));
+        var a = Data(0, 60, Heard("A", 10, "a1b2", "01"), Heard("A", 40, "a1b2", "02"));
+        var b = Data(30, 90, Heard("B", 80, "a1b2", "03"));
         var c = Merge.Compare([("A", a), ("B", b)], Start);
         Assert.Equal((1, TimeSpan.FromMinutes(30)), (c.Transmissions, c.Together));
         Assert.Equal(0, c.Radios[1].Transmissions);
@@ -36,7 +36,7 @@ public class RadiosTests
     [Fact]
     public void CombiningCountsATransmissionOnceAndKeepsTheBestSignal()
     {
-        var all = Merge.Combine([Data(0, 60, Heard("A", 10, "9a74", "01", 2)), Data(30, 90, Heard("B", 10, "9a74", "01", 7), Heard("B", 50, "9a74", "01"))]);
+        var all = Merge.Combine([Data(0, 60, Heard("A", 10, "a1b2", "01", 2)), Data(30, 90, Heard("B", 10, "a1b2", "01", 7), Heard("B", 50, "a1b2", "01"))]);
         Assert.Equal([7.0, 5.0], all.Receptions.Select(r => r.Snr));
         Assert.Equal([new Listening(Start, Start.AddMinutes(90))], all.Listening);
     }
@@ -44,7 +44,7 @@ public class RadiosTests
     [Fact]
     public void RadioWithoutTheKeyStillCountsAsHavingHeardTheMessage()
     {
-        Reception Text(string radio) => new(Start, radio, 5, -90, Packet.TryParse(Convert.FromHexString("15419a74" + "d9aabb01"))!);
+        Reception Text(string radio) => new(Start, radio, 5, -90, Packet.TryParse(Convert.FromHexString("1541a1b2" + "da1abb01"))!);
         var a = Data(0, 60, Text("A"));
         var decoded = a with { Messages = [new ChannelMessage(new GroupText("#x", Start, "Ann", "hi"), a.Receptions)] };
         var all = Merge.Combine([decoded, Data(0, 60, Text("B")) with { UnreadableMessages = 1 }]);
@@ -55,20 +55,20 @@ public class RadiosTests
     [Fact]
     public void ShortIdMeansTheSameRouterForEveryRadio()
     {
-        var a = Data(0, 60, Heard("A", 1, "9a74", "01"));
-        var shortOnly = new Reception(Start, "B", 5, -90, Packet.TryParse(Convert.FromHexString("09019a01"))!);
+        var a = Data(0, 60, Heard("A", 1, "a1b2", "01"));
+        var shortOnly = new Reception(Start, "B", 5, -90, Packet.TryParse(Convert.FromHexString("0901a101"))!);
         var b = Data(0, 60, shortOnly);
         var names = new RouterNames(Merge.Combine([a, b]));
-        Assert.Equal("9a74", Assert.Single(new MeshView(b, Start, names).Routers).Id);
+        Assert.Equal("a1b2", Assert.Single(new MeshView(b, Start, names).Routers).Id);
     }
 
     [Fact]
     public void ExactNameWinsOverPartialOne()
     {
-        string[] devices = ["MeshCore-Cardputer2", "MeshCore-Cardputer"];
-        Assert.Equal("MeshCore-Cardputer", RadioScanner.Match(devices, d => d, "Cardputer"));
-        Assert.Equal("MeshCore-Cardputer2", RadioScanner.Match(devices, d => d, "puter2"));
-        Assert.Null(RadioScanner.Match(devices, d => d, "T114"));
+        string[] devices = ["MeshCore-Handheld2", "MeshCore-Handheld"];
+        Assert.Equal("MeshCore-Handheld", RadioScanner.Match(devices, d => d, "Handheld"));
+        Assert.Equal("MeshCore-Handheld2", RadioScanner.Match(devices, d => d, "held2"));
+        Assert.Null(RadioScanner.Match(devices, d => d, "Base"));
     }
 
     [Fact]
@@ -86,13 +86,13 @@ public class RadiosTests
         var folder = Directory.CreateTempSubdirectory("msm-test-").FullName;
         var store = new RadioStore(folder);
         Assert.Empty(store.Radios);
-        Assert.Equal("radios/Cardputer2", store.GetOrAdd("MeshCore-Cardputer2").Folder);
+        Assert.Equal("radios/Handheld2", store.GetOrAdd("MeshCore-Handheld2").Folder);
         Assert.Equal("radios/______evil", store.GetOrAdd("../../evil").Folder);
         Assert.Equal("radios/______evil-2", store.GetOrAdd("..\\..\\evil").Folder);
-        store.SetConnect("Cardputer2", true);
+        store.SetConnect("Handheld2", true);
 
         var again = new RadioStore(folder);
         Assert.Equal(3, again.Radios.Count);
-        Assert.True(again.GetOrAdd("cardputer2").Connect);
+        Assert.True(again.GetOrAdd("handheld2").Connect);
     }
 }
