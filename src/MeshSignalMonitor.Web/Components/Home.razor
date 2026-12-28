@@ -8,6 +8,9 @@
     var rows = Rows();
     var main = rows.Where(r => r.Packets >= 5 && !r.Unclear).OrderBy(r => r.Flagged ? 0 : 1).ThenByDescending(r => r.Best).ToList();
     var rest = rows.Except(main).OrderByDescending(r => r.Packets).ToList();
+    var flagged = main.Count(r => r.Flagged);
+    var only = _flaggedOnly && flagged > 0;
+    if (only) (main, rest) = (main.Where(r => r.Flagged).ToList(), []);
 }
 <TopBar />
 <h1 class="hide">Overview</h1>
@@ -27,14 +30,21 @@
     <div><span>Last packet</span><strong>@(all.Count == 0 ? "None yet" : Format.Ago(now - all[^1].Time))</strong><small>@all.Count.ToString("N0") recorded in total</small></div>
     <div><span>Packets, last hour</span><strong>@all.Count(r => r.Time > now.AddHours(-1))</strong><small>@HourNote()</small></div>
     <div><span>Routers heard, last 24 h</span><strong>@View.Routers.Count(r => r.Health != Health.Unclear && r.Last.Time > now.AddDays(-1))</strong><small>directly, by @(Radios.Count > 1 ? "any radio" : "this radio")</small></div>
-    <div><span>Need a look</span><strong>@main.Count(r => r.Flagged)</strong><small>routers fading or quiet</small></div>
+    @if (flagged == 0) { <div><span>Need a look</span><strong>0</strong><small>no routers fading or quiet</small></div> }
+    else
+    {
+        <button class="alert" aria-pressed="@Pressed(only)" @onclick="() => _flaggedOnly = !only">
+            <span>Need a look</span><strong><i aria-hidden="true">▲</i>@flagged</strong><small>@(only ? "showing only these · show all" : "routers fading or quiet · show only these")</small>
+        </button>
+    }
 </section>
 @if (Radios.Count > 1 && Feed.Picture.Comparison is { } comparison) { <Compare Data="comparison" /> }
 
 <div class="cols">
     <section class="card">
         <h2>Routers I hear</h2>
-        <p class="sub">Strongest first, with any that need a look on top. Select one for details.</p>
+        @if (only) { <p class="sub">Only the @flagged that need a look. <button @onclick="() => _flaggedOnly = false">Show all</button></p> }
+        else { <p class="sub">Strongest first, with any that need a look on top. Select one for details.</p> }
         @if (main.Count == 0) { <p class="empty">No routers heard often enough yet.</p> }
         else { @Table(main) }
         @if (rest.Count > 0)
@@ -59,11 +69,12 @@
             @if (shown.Count == 0) { <p class="empty">@(_channel is null ? "No readable messages yet." : $"No messages on {_channel} yet.")</p> }
             @foreach (var m in shown)
             {
-                <details class="message" @key="Key(m)">
-                    <summary>
+                <details class="@(m.Sent is null ? "message" : "message mine")" @key="Key(m)">
+                    <summary class="@(m.Copies.Count == 0 ? "bare" : null)">
                         <span class="meta"><b>@(m.Text.Sender.Length > 0 ? m.Text.Sender : "Unknown sender")</b> @m.Text.Channel · @Stamp(m.Time)@(m.Sent is null ? "" : " · sent from here")</span>
                         <span class="text">@m.Text.Text</span>
-                        <span class="meta">@(m.Sent is null ? Copies(m) : Outcome(m))</span>
+                        @if (m.Sent is null) { <span class="meta">@Copies(m)</span> }
+                        else { var (dot, text) = Outcome(m); <span class="meta outcome"><i class="@dot" aria-hidden="true"></i>@text</span> }
                     </summary>
                     <ol>
                         @foreach (var c in Merge.Transmissions(m.Copies))
@@ -102,6 +113,7 @@
 
     private TimeSpan _range = TimeSpan.FromHours(24);
     private string? _channel;
+    private bool _flaggedOnly;
 
     private static string Pressed(bool on) => on ? "true" : "false";
 
@@ -110,13 +122,15 @@
     private static object Key(Exchange m) => (object?)m.Sent ?? m.Copies[0];
 
     /// <summary>What became of a message sent from here.</summary>
-    private string Outcome(Exchange m)
+    private (string Dot, string Text) Outcome(Exchange m)
     {
         var ids = m.Sent!.IdBytes is { } n ? $" · {n}-byte IDs" : "";
         var repeats = Merge.Transmissions(m.Copies.Where(c => c.Packet.Hops > 0)).Count;
-        if (repeats > 0)
-            return $"✓ Picked up by {string.Join(", ", m.FirstRouters.Select(View.NameOf))} · {repeats} {(repeats == 1 ? "repeat" : "repeats")} heard{ids}";
-        return (View.Now - m.Time < TestResult.RepeatWait ? "Sent, listening for repeats…" : "Sent, no repeats heard") + ids;
+        if (repeats == 0)
+            return View.Now - m.Time < TestResult.RepeatWait ? ("due", "Listening for repeats…" + ids) : ("lost", "No repeats heard" + ids);
+        var further = m.Copies.Any(c => c.Packet.Hops > 1);
+        return (further ? "far" : "near",
+            $"{(further ? "Went further · picked up" : "Picked up only ·")} by {string.Join(", ", m.FirstRouters.Select(View.NameOf))} · {repeats} {(repeats == 1 ? "repeat" : "repeats")} heard{ids}");
     }
 
     private string Copies(Exchange m)

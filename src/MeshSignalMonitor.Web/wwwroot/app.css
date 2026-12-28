@@ -26,7 +26,7 @@ h1 { font-size: 20px; margin: 0 0 4px; overflow-wrap: anywhere; } h2 { font-size
 .cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 0 16px; }
 .cols.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
-.tiles div { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; }
+.tiles div, .tiles button { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; }
 .tiles span, .tiles small { display: block; color: var(--ink2); font-size: 13px; }
 .tiles strong { display: block; font-size: 26px; font-weight: 600; line-height: 1.3; }
 .notice { background: var(--surface); border: 1px solid var(--warn); border-radius: 10px; padding: 12px 16px; margin: 16px 0 0; }
@@ -121,9 +121,9 @@ button:disabled { opacity: .5; cursor: default; }
 .progress { height: 8px; margin: 12px 0 8px; border-radius: 4px; background: color-mix(in srgb, var(--k0) 18%, transparent); }
 .progress i { display: block; height: 100%; border-radius: 4px; background: var(--k0); transition: width .4s; }
 .shots { display: grid; grid-template-columns: repeat(10, 12px); gap: 4px; padding-top: 4px; }
-.shots i, p.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--k0); }
+.shots i, p.legend i, .outcome i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--k0); }
 .far { background: var(--k0); } .near { background: linear-gradient(90deg, var(--k0) 50%, transparent 50%); }
-.shots .lost, .legend .lost { border-color: var(--ink2); } .shots .due { border: 2px dotted var(--axis); }
+.shots .lost, .legend .lost, .outcome .lost { border-color: var(--ink2); } .shots .due, .outcome .due { border: 2px dotted var(--axis); }
 .shots .void, .legend .void { border-color: var(--axis); background: linear-gradient(45deg, transparent 42%, var(--axis) 42% 58%, transparent 58%); }
 p.legend { margin: 10px 0 0; } p.legend span { display: inline-flex; align-items: center; gap: 6px; }
 .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 10px 0 18px; }
@@ -139,3 +139,11 @@ p.legend { margin: 10px 0 0; } p.legend span { display: inline-flex; align-items
 }
 @media (max-width: 600px) { .shots { grid-template-columns: repeat(5, 12px); } .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .meter { grid-template-columns: 1fr; gap: 2px; } .compare { font-size: 13px; } .routers .snr { display: block; } body { padding: 12px; } .wide { display: none; } }
 .start + .choices { margin-top: 12px; }
+.tiles button { font: inherit; color: var(--ink); text-align: left; border-color: var(--warn); }
+.tiles button:hover { background: color-mix(in srgb, var(--warn) 8%, var(--surface)); } .tiles button[aria-pressed=true] { font-weight: inherit; border-color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); }
+.tiles strong i { font-style: normal; font-size: 16px; color: var(--warn); margin-right: 8px; vertical-align: 3px; }
+.message summary { position: relative; padding-right: 22px; }
+.message summary::after { content: ""; position: absolute; right: 6px; top: 6px; width: 6px; height: 6px; border: solid var(--ink2); border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .6; transition: transform .15s; }
+.message[open] summary::after { transform: rotate(-135deg); top: 9px; } .message summary:hover::after { opacity: 1; } .message summary.bare::after { display: none; } .message summary.bare { cursor: default; }
+.message.mine { margin: 6px 0; padding: 8px 6px 8px 10px; border: 0; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.outcome i { width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; } .message .outcome { margin-top: 2px; }

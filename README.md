@@ -51,7 +51,7 @@ The box under **Messages** sends to a channel from any connected radio. It is re
 channels have been read, up to a minute after connecting. A message is sent once, without retries.
 
 Each sent message then shows which repeaters picked it up: the first ID in the path of every repeat your
-radios hear. "No repeats heard" doesn't prove that it failed, as a repeater may be out of your radios'
+radios hear. The dot beside it means the same as on the Tests page. "No repeats heard" doesn't prove that it failed, as a repeater may be out of your radios'
 hearing. The box also shows how many bytes per router ID the radio uses. Repeaters with firmware older
 than 1.14 drop packets with more than 1.
 
@@ -71,6 +71,8 @@ confirm, are left out of the results. A test stops for good when you press Stop 
 `--device`, `--data`, `--port` and `--no-browser` are also accepted.
 
 ### Router status
+
+When any router is fading or quiet, the **Need a look** tile is outlined. Select it to list only those.
 
 | Status | Meaning |
 |---|---|
