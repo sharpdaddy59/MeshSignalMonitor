@@ -26,8 +26,8 @@ else
     var plan = Plan(ready);
     var channels = Channels(ready);
     <section class="card">
-        <h2>New test</h2>
-        <p class="sub">Sends numbered messages at regular intervals and shows which repeaters picked them up. Radios take turns, so they face the same conditions. Longer gaps tell you more.</p>
+        <h2>New test <Info Text="Radios take turns, so they face the same conditions. Longer gaps between messages tell you more." /></h2>
+        <p class="sub">Sends numbered messages and shows which repeaters picked them up.</p>
         @if (ready.Count == 0) { <p class="empty">Connect a radio first, and wait until its channels have been read.</p> }
         else
         {
@@ -63,8 +63,7 @@ else
         <h2>Test @r.Number</h2>
         <p class="sub">@r.Started.ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture) on @r.Plan.Channel, one message every @r.Plan.Minutes minutes@(Ending(r))</p>
         <div class="scroll"><table class="results">
-            <thead><tr><th>Radio</th><th>Messages</th><th>Picked up</th><th data-tip="Passed on by at least one more repeater after the first.
-Counts only what your radios heard.">Went further</th><th>First repeaters</th></tr></thead>
+            <thead><tr><th>Radio</th><th>Messages</th><th>Picked up</th><th>Went further <Info Text="Passed on by at least one more repeater after the first. Counts only what your radios heard." /></th><th>First repeaters</th></tr></thead>
             <tbody>
                 @foreach (var x in result.Radios)
                 {

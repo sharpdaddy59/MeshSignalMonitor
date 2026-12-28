@@ -11,7 +11,7 @@
 }
 else
 {
-    var to = View.Now;
+    var to = Format.RoundUp(View.Now, _range / 48); // 48 slots in the signal chart
     var from = to - _range;
     var heard = router.Receptions;
     <div class="row pick">
@@ -27,7 +27,7 @@ else
     {
         var mine = radio.View.Routers.FirstOrDefault(r => r.Id == router.Id);
         <section class="card" @key="radio.Name">
-            <h2>Signal at @radio.Name</h2>
+            <h2>Signal at @radio.Name <Info Text="SNR in dB, higher is better. The line is the typical packet. The shading spans weakest to strongest." /></h2>
             @if (mine is null) { <p class="empty">Never heard by this radio.</p> }
             else
             {
@@ -35,14 +35,13 @@ else
                 <div class="facts">
                     <div><span>Last @Math.Min(mine.Receptions.Count, RouterView.RecentCount) packets</span><strong>@Format.Db(mine.RecentSnr) dB</strong><small>overall @Format.Db(MeshView.Median(mine.Receptions.Select(r => r.Snr))) dB (SNR)</small></div>
                     <div><span>Received power</span><strong>@Format.Db(MeshView.Median(mine.Receptions.Select(r => (double)r.Rssi))).Replace(".0", "") dBm</strong><small>typical RSSI</small></div>
-                    <div><span>Last heard</span><strong>@Format.Ago(to - mine.Last.Time)</strong><small>first heard @mine.Receptions[0].Time.ToString("d MMM HH:mm")</small></div>
+                    <div><span>Last heard</span><strong>@Format.Ago(View.Now - mine.Last.Time)</strong><small>first heard @mine.Receptions[0].Time.ToString("d MMM HH:mm")</small></div>
                     <div><span>Packets</span><strong>@mine.Receptions.Count.ToString("N0")</strong><small>router ID @mine.Id</small></div>
                 </div>
                 <SignalChart Receptions="mine.Receptions" From="from" To="to" Label="@($"Signal at {radio.Name} over time")" />
             }
         </section>
     }
-    <p class="sub">SNR in dB, higher is better. The line is the typical packet; the shading spans weakest to strongest.</p>
     <div class="cols even">
         <section class="card">
             <h2>Busiest hours</h2>
@@ -64,7 +63,7 @@ else
                         </div>
                     }
                 </div>
-                @foreach (var h in new[] { 0, 6, 12, 18 }) { <span class="tick" style="left:@Format.Pct(h / 24.0)">@($"{h:00}:00")</span> }
+                @foreach (var h in new[] { 0, 6, 12, 18 }) { <span class="tick start" style="left:@Format.Pct(h / 24.0)">@($"{h:00}:00")</span> }
             </div>
             <p class="sub"><i class="key off"></i> Not listened yet</p>
         </section>

@@ -42,9 +42,8 @@
 
 <div class="cols">
     <section class="card">
-        <h2>Routers I hear</h2>
+        <h2>Routers I hear <Info Text="Strongest first, with any that need a look on top. Select one for details." /></h2>
         @if (only) { <p class="sub">Only the @flagged that need a look. <button @onclick="() => _flaggedOnly = false">Show all</button></p> }
-        else { <p class="sub">Strongest first, with any that need a look on top. Select one for details.</p> }
         @if (main.Count == 0) { <p class="empty">No routers heard often enough yet.</p> }
         else { @Table(main) }
         @if (rest.Count > 0)
@@ -95,7 +94,7 @@
 
 <section class="card">
     <div class="row">
-        <h2>Packets received</h2>
+        <h2>Packets received <Info Text="Each repeated copy counts, because each one takes airtime." /></h2>
         <div class="choices" role="group" aria-label="Time range">
             @foreach (var (label, range) in Ranges)
             {
@@ -103,7 +102,6 @@
             }
         </div>
     </div>
-    <p class="sub">Each repeated copy counts, because each one takes airtime.</p>
     <TrafficChart View="View" Range="_range" />
 </section>
 }

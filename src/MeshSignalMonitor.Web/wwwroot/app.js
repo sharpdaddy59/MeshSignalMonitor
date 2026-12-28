@@ -11,6 +11,16 @@ document.addEventListener('pointermove', e => {
     tip.style.top = `${y}px`;
 });
 document.addEventListener('pointerleave', () => tip.hidden = true);
+// Keyboard and touch reach the explanations behind an "i" by focusing it.
+document.addEventListener('focusin', e => {
+    if (!e.target.matches?.('.info')) return;
+    const box = e.target.getBoundingClientRect();
+    tip.textContent = e.target.dataset.tip;
+    tip.hidden = false;
+    tip.style.left = `${Math.max(8, Math.min(box.left, innerWidth - tip.offsetWidth - 8))}px`;
+    tip.style.top = `${box.bottom + 6}px`;
+});
+document.addEventListener('focusout', () => tip.hidden = true);
 
 // The message list follows the newest message, unless the reader has scrolled up.
 let list, newest, following = true;

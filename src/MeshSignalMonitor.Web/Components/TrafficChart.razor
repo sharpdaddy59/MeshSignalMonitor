@@ -20,8 +20,8 @@
         {
             var c = counts[i];
             var start = from + i * slot;
-            var listened = View.ListeningTime(start, start + slot);
-            var off = c.Sum() == 0 && listened < slot / 10;
+            var end = start + slot < View.Now ? start + slot : View.Now; // the last slot may still be filling
+            var off = c.Sum() == 0 && View.ListeningTime(start, end) < (end - start) / 10;
             <div class="column @(off ? "off" : "")" data-tip="@Tip(start, c, off)">
                 @for (var k = Kinds.Length - 1; k >= 0; k--)
                 {
@@ -30,9 +30,9 @@
             </div>
         }
     </div>
-    @for (var i = 0; i < 4; i++)
+    @foreach (var (at, label) in Format.Ticks(from, To))
     {
-        <span class="tick" style="left:@Format.Pct(i / 4.0)">@Format.Clock(from + i * Range / 4, Range)</span>
+        <span class="tick" style="left:@Format.Pct(at)">@label</span>
     }
 </div>
 <details class="table">
@@ -54,7 +54,8 @@
 
     [Parameter, EditorRequired] public MeshView View { get; set; } = null!;
     [Parameter, EditorRequired] public TimeSpan Range { get; set; }
-    private DateTimeOffset To => View.Now;
+    // Ends on a round time where the slots allow, so that columns and labels fall on round times too.
+    private DateTimeOffset To => Format.RoundUp(View.Now, Range / Count);
 
     private static int Kind(Packet p) => p.PayloadType switch { 5 or 6 => 0, 2 => 1, 4 => 2, 0 or 1 or 7 => 4, _ => 3 };
 

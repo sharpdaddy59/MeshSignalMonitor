@@ -1,0 +1,5 @@
+@* A small "i" that holds an explanation, shown on hover, focus or tap. *@
+<span class="info" tabindex="0" role="img" aria-label="@Text" data-tip="@Text"><span aria-hidden="true">i</span></span>
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+}

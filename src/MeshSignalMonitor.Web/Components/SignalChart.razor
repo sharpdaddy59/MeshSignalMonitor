@@ -33,9 +33,9 @@
             <div class="hit" style="left:@Format.Pct(s.Index * width);width:@Format.Pct(width)"
                  data-tip="@($"{Format.Clock(From + s.Index * Slot, To - From)}\nTypical {Format.Db(s.Median)} dB\nRange {Format.Db(s.Min)} to {Format.Db(s.Max)} dB\n{s.Packets} packets")"></div>
         }
-        for (var i = 0; i < 4; i++)
+        foreach (var (at, label) in Format.Ticks(From, To))
         {
-            <span class="tick" style="left:@Format.Pct(i / 4.0)">@Format.Clock(From + i * (To - From) / 4, To - From)</span>
+            <span class="tick" style="left:@Format.Pct(at)">@label</span>
         }
     }
 </div>

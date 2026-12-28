@@ -5,8 +5,7 @@
 <h1 class="hide">Radios</h1>
 
 <section class="card">
-    <h2>My radios</h2>
-    <p class="sub">Several can be connected at once. Each keeps its own records, which stay when you disconnect it.</p>
+    <h2>My radios <Info Text="Several can be connected at once. Each keeps its own records, which stay when you disconnect it." /></h2>
     @if (Feed.Picture.Radios.Count == 0) { <p class="empty">None yet. Scan below to find yours.</p> }
     <table class="radios">
         @foreach (var r in Feed.Picture.Radios)
@@ -24,10 +23,10 @@
 
 <section class="card">
     <div class="row">
-        <h2>Find radios</h2>
+        <h2>Find radios <Info Text="@($"Looks for MeshCore radios within Bluetooth range for {ScanTime.TotalSeconds} seconds.")" /></h2>
         <button class="primary" disabled="@_scanning" @onclick="Scan">@(_scanning ? "Scanning…" : "Scan")</button>
     </div>
-    <p class="sub">Looks for MeshCore radios within Bluetooth range for @ScanTime.TotalSeconds seconds. A radio in use by a phone or another program can't be seen.</p>
+    <p class="sub">A radio in use by a phone or another program can't be seen.</p>
     @if (_found is { Count: 0 }) { <p class="empty">No MeshCore radios found.</p> }
     @if (_found is { Count: > 0 })
     {
