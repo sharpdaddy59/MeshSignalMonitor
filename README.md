@@ -39,7 +39,7 @@ The **Radios** page scans for MeshCore radios and connects or disconnects them. 
 are connected again at the next start.
 
 With two or more, the main page shows each router's signal at every radio, and compares the radios over
-the time they were all listening. A transmission counts as shared when both received exactly the same
+the time they were all listening. The comparison is one line until you select **Details**. A transmission counts as shared when both received exactly the same
 packet by the same path.
 
 With `--lan`, anyone on the network can also connect and disconnect radios, and send messages and

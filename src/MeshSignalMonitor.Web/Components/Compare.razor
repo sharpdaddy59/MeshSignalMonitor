@@ -1,9 +1,23 @@
-<section class="card">
-    <h2>Radio comparison</h2>
-    <p class="sub">Last 24 hours, counting only the @Format.Span(Data.Together) when these radios were all listening.</p>
-    @if (Data.Transmissions == 0) { <p class="empty">Nothing heard in that time yet.</p> }
-    else
+@inject Selection Selection
+<section class="card compact">
+    <div class="row">
+        <h2>Radio comparison</h2>
+        @if (Data.Transmissions > 0)
+        {
+            <p class="glance">
+                @foreach (var r in Data.Radios)
+                {
+                    <span @key="r.Radio">@r.Radio <b>@Share(r.Transmissions, Data.Transmissions)</b></span>
+                }
+                <span class="meta">of transmissions heard, last 24 hours</span>
+            </p>
+            <button aria-expanded="@(Open ? "true" : "false")" @onclick="() => Selection.CompareOpen = !Open">@(Open ? "Hide details" : "Details")</button>
+        }
+        else { <p class="glance meta">Nothing heard by both in the last 24 hours yet.</p> }
+    </div>
+    @if (Open && Data.Transmissions > 0)
     {
+        <p class="sub">Last 24 hours, counting only the @Format.Span(Data.Together) when these radios were all listening.</p>
         <div class="scroll"><table class="compare">
             <thead><tr><th>Radio</th><th>Packets heard</th><th>Transmissions heard</th><th class="num">Only this radio</th><th class="num">Signal on shared</th></tr></thead>
             <tbody>
@@ -25,6 +39,10 @@
 @code {
     [Parameter, EditorRequired] public Comparison Data { get; set; } = null!;
 
+    private bool Open => Selection.CompareOpen;
+
+    private static string Share(int part, int whole) => ((double)part / whole).ToString("0%", CultureInfo.InvariantCulture);
+
     private static RenderFragment Meter(int part, int whole) =>
-        @<div class="meter"><b>@(((double)part / whole).ToString("0%", CultureInfo.InvariantCulture))</b><div><i class="k0" style="width:@Format.Pct((double)part / whole)"></i></div><span class="meta">@part of @whole</span></div>;
+        @<div class="meter"><b>@Share(part, whole)</b><div><i class="k0" style="width:@Format.Pct((double)part / whole)"></i></div><span class="meta">@part of @whole</span></div>;
 }

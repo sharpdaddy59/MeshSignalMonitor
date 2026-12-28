@@ -147,3 +147,5 @@ p.legend { margin: 10px 0 0; } p.legend span { display: inline-flex; align-items
 .message[open] summary::after { transform: rotate(-135deg); top: 9px; } .message summary:hover::after { opacity: 1; } .message summary.bare::after { display: none; } .message summary.bare { cursor: default; }
 .message.mine { margin: 6px 0; padding: 8px 6px 8px 10px; border: 0; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .outcome i { width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; } .message .outcome { margin-top: 2px; }
+.compact .row { flex-wrap: wrap; gap: 6px 16px; } .compact h2 { margin: 0; } .compact .sub { margin-top: 10px; }
+.compact h2, .glance span:not(.meta) { white-space: nowrap; } .glance { flex: 1 1 260px; margin: 0; display: flex; flex-wrap: wrap; gap: 2px 18px; align-items: baseline; } .glance b { margin-left: 4px; font-variant-numeric: tabular-nums; }

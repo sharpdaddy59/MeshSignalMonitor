@@ -63,4 +63,7 @@ public sealed class Feed(RadioHub hub, TestRunner tests) : BackgroundService
 public sealed class Selection
 {
     public string? Radio { get; set; }
+
+    /// <summary>Whether the radio comparison shows its table.</summary>
+    public bool CompareOpen { get; set; }
 }
