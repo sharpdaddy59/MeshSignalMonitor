@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- A release build gets its version from the git tag (see .github/workflows/release.yml). -->
+    <Version>0.0.0-dev</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

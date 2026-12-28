@@ -16,11 +16,26 @@ radio's settings.
 
 ## Requirements
 
-- Windows 10 (version 2004) or later, with Bluetooth
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- Windows 10 (version 2004) or later, 64-bit, with Bluetooth
 - A MeshCore radio with Bluetooth companion firmware, paired in Windows Bluetooth settings
 
 Disconnect the MeshCore app from the radio first, since a radio accepts one connection at a time.
+
+## Install
+
+1. Download the zip from the [latest release](../../releases/latest) and unzip it into a folder of your own,
+   such as `Documents`. Don't use `Program Files`, because the records are kept beside the program.
+2. Run `MeshSignalMonitor.Dashboard.exe`. Nothing else needs installing.
+
+The program is not code-signed, so Windows may show "Windows protected your PC" the first time. Choose
+**More info**, then **Run anyway**.
+
+The options below work the same with the exe, for example `MeshSignalMonitor.Dashboard.exe --lan`. Records go
+into a `data` folder in the folder the program is started from. The version shows at the right of the top
+bar. To update, replace the program files with those of a newer release and keep the `data` folder.
+
+To run from source instead, install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+and use `dashboard.cmd` and `run.cmd`, which keep their records in `data` beside them.
 
 ## Dashboard
 
@@ -145,6 +160,12 @@ Sender names are unverified, and `sent_time` comes from the sender's clock.
 | `MeshSignalMonitor.Core` | Bluetooth, packet decoding, sending, recording and analysis |
 | `MeshSignalMonitor.Web` | Blazor dashboard |
 | `MeshSignalMonitor` | Console monitor |
+
+Every push to `main` is built and tested by GitHub Actions. Pushing a tag such as `v1.2.3` also publishes
+that version as a release, with both programs in one zip:
+
+    git tag v1.2.3
+    git push origin v1.2.3
 
 ## License
 

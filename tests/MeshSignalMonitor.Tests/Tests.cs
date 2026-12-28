@@ -53,6 +53,13 @@ public class Tests
         Assert.Equal("unknown", Summary.NameFor("ffff", nodes));
     }
 
+    [Theory]
+    [InlineData("1.2.3", "v1.2.3")]
+    [InlineData("1.2.3+abc123", "v1.2.3")]
+    [InlineData("0.0.0-dev", "dev")]
+    [InlineData(null, "dev")]
+    public void VersionIsShownAsTheReleaseTag(string? built, string shown) => Assert.Equal(shown, AppVersion.Describe(built));
+
     [Fact]
     public void FormulaNamesAreDefused() => Assert.Equal("\"'=1+1\"", Summary.Field("=1+1"));
 

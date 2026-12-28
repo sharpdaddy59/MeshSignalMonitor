@@ -20,6 +20,7 @@
             <span @key="r.Name" class="chip" data-tip="@LinkMark.Describe(r)"><LinkMark Radio="r" Compact /></span>
         }
         @if (wanted.Count == 0) { <a class="chip" href="radios">No radio connected</a> }
+        <span class="version" data-tip="The version of Mesh Signal Monitor that is running">@AppVersion.Text</span>
     </div>
 </header>
 @code {

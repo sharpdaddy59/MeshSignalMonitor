@@ -57,6 +57,7 @@ var address = $"http://localhost:{port}";
 var firstPage = store.Radios.Count == 0 ? address + "/radios" : address;
 app.Lifetime.ApplicationStarted.Register(() =>
 {
+    Console.WriteLine($"Mesh Signal Monitor {AppVersion.Text}");
     Console.WriteLine($"Dashboard: {address}  (press Ctrl+C to stop)");
     if (!args.Contains("--no-browser"))
         Process.Start(new ProcessStartInfo(firstPage) { UseShellExecute = true });

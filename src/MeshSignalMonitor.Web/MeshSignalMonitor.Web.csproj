@@ -4,6 +4,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>MeshSignalMonitor.Dashboard</AssemblyName>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+    <RootNamespace>MeshSignalMonitor.Web</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../MeshSignalMonitor.Core/MeshSignalMonitor.Core.csproj" />

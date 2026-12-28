@@ -46,6 +46,7 @@ catch (IOException e)
 }
 using var _ = recorder;
 
+Console.WriteLine($"Mesh Signal Monitor {AppVersion.Text}");
 Console.WriteLine($"Data folder: {Path.GetFullPath(folder)} ({recorder.Packets} packets from earlier runs)");
 await new RadioMonitor(device, recorder, interval).RunAsync(stop.Token);
 return 0;
