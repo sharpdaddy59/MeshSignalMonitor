@@ -17,6 +17,18 @@ public class MeshViewTests
         Enumerable.Range(from, count).Select(m => Heard(m, router, snr));
 
     [Fact]
+    public void MarginIsMeasuredFromTheWeakestSignalHeard()
+    {
+        var strongOnly = View([Heard(0, "a1b2", 4)]);
+        Assert.Equal(-7.5, strongOnly.Floor); // nothing weak heard yet, so the fastest setting's limit
+        Assert.Equal(0.5, strongOnly.Margin(2.5));
+
+        var slowMesh = View([Heard(0, "a1b2", 4), Heard(1, "a1b2", -15)]);
+        Assert.Equal(-15, slowMesh.Floor);
+        Assert.Equal((0, 0.5, 1), (slowMesh.Margin(-15), slowMesh.Margin(-5), slowMesh.Margin(12)));
+    }
+
+    [Fact]
     public void ShortIdJoinsTheOnlyRouterItFits()
     {
         var router = Assert.Single(View([Heard(0, "a1b2"), Heard(1, "a1")]).Routers);

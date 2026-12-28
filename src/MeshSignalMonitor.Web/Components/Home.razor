@@ -181,6 +181,13 @@
             .Select(r => new Row(r.Id, r.Name, byRadio.Select(d => d.GetValueOrDefault(r.Id)).ToList())).ToList();
     }
 
+    /// <summary>Signal as a length: empty at the weakest the radio can make out, full at 20 dB above that.</summary>
+    private static RenderFragment Bar(MeshView view, RouterView r) =>
+        @<span class="sig" aria-hidden="true"><i style="width:@Format.Pct(view.Margin(r.RecentSnr))"></i></span>;
+
+    private static string Above(MeshView view, RouterView r) =>
+        $"{Math.Max(0, r.RecentSnr - view.Floor):0.0} dB above the weakest this radio has received ({Format.Db(view.Floor)} dB)";
+
     private RenderFragment Table(List<Row> routers) => @<table class="routers">
         <thead>
             <tr>
@@ -200,15 +207,16 @@
                     {
                         var r = row.ByRadio[0]!;
                         <td data-tip="@r.Reason"><HealthMark Value="r.Health" /></td>
-                        <td class="num">@Format.Db(r.RecentSnr) dB</td>
+                        <td class="num" data-tip="@Above(Radios[0].View, r)"><span>@Format.Db(r.RecentSnr) dB</span>@Bar(Radios[0].View, r)</td>
                         <td class="wide"><SignalChart Receptions="r.Receptions" From="View.Now.AddDays(-1)" To="View.Now" Count="24" Small Label="@($"Signal of {r.Name}, last 24 hours")" /></td>
                     }
                     else
                     {
-                        foreach (var r in row.ByRadio)
+                        for (var i = 0; i < row.ByRadio.Count; i++)
                         {
+                            var (r, view) = (row.ByRadio[i], Radios[i].View);
                             if (r is null) { <td class="meta">not heard</td> }
-                            else { <td data-tip="@($"{r.Reason}\n{r.Receptions.Count} packets, last {Format.Ago(View.Now - r.Last.Time)}")"><span class="snr">@Format.Db(r.RecentSnr) dB</span><HealthMark Value="r.Health" /></td> }
+                            else { <td data-tip="@($"{r.Reason}\n{r.Receptions.Count} packets, last {Format.Ago(View.Now - r.Last.Time)}\n{Above(view, r)}")"><span class="snr">@Format.Db(r.RecentSnr) dB</span>@Bar(view, r)<HealthMark Value="r.Health" /></td> }
                         }
                     }
                     <td class="num">@Format.Ago(View.Now - row.Last)</td>

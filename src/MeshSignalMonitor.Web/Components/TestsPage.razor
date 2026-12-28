@@ -16,6 +16,7 @@
             <h2>Test @run.Number is running</h2>
             <button @onclick="Stop">Stop</button>
         </div>
+        <div class="progress" role="progressbar" aria-label="Messages sent" aria-valuemin="0" aria-valuemax="@run.Plan.Total" aria-valuenow="@run.Shots.Count"><i style="width:@Format.Pct((double)run.Shots.Count / run.Plan.Total)"></i></div>
         <p class="sub">@run.Shots.Count of @run.Plan.Total sent. @Next(run, now)</p>
     </section>
 }
@@ -62,13 +63,20 @@ else
         <h2>Test @r.Number</h2>
         <p class="sub">@r.Started.ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture) on @r.Plan.Channel, one message every @r.Plan.Minutes minutes@(Ending(r))</p>
         <div class="scroll"><table class="results">
-            <thead><tr><th>Radio</th><th>Picked up</th><th data-tip="Passed on by at least one more repeater after the first.
+            <thead><tr><th>Radio</th><th>Messages</th><th>Picked up</th><th data-tip="Passed on by at least one more repeater after the first.
 Counts only what your radios heard.">Went further</th><th>First repeaters</th></tr></thead>
             <tbody>
                 @foreach (var x in result.Radios)
                 {
                     <tr @key="x.Radio">
                         <td>@x.Radio<div class="meta">@(x.IdSizes.Length > 0 ? x.IdSizes + " IDs" : "")</div></td>
+                        <td>
+                            @{ var mine = result.Shots.Where(s => s.Shot.Radio == x.Radio).ToList(); }
+                            <div class="shots" role="img" aria-label="@Summary(mine)">
+                                @foreach (var s in mine) { <i @key="s.Shot.Label" class="@Dot(s)" data-tip="@($"{s.Shot.Label} at {s.Shot.Time:HH:mm}\n{Outcome(s)}")"></i> }
+                                @if (r.State == TestState.Running) { for (var n = mine.Count; n < r.Plan.Count; n++) { <i class="due" data-tip="Not sent yet"></i> } }
+                            </div>
+                        </td>
                         <td>@Share(x.PickedUp, x.Counted)@if (x.NotCounted > 0) { <div class="meta">@x.NotCounted not sent or uncertain</div> }</td>
                         <td>@Share(x.WentFurther, x.Counted)</td>
                         <td>@(x.FirstRouters.Count == 0 ? "none" : string.Join(", ", x.FirstRouters.Select(f => $"{all.Describe(f.Id)} ({f.Count})")))</td>
@@ -76,6 +84,7 @@ Counts only what your radios heard.">Went further</th><th>First repeaters</th></
                 }
             </tbody>
         </table></div>
+        <p class="legend"><span><i class="far"></i>Went further</span><span><i class="near"></i>Picked up only</span><span><i class="lost"></i>No repeats heard</span><span><i class="void"></i>Not counted</span></p>
         <details class="table">
             <summary>Every message (@r.Shots.Count)</summary>
             <table>
@@ -134,6 +143,17 @@ Counts only what your radios heard.">Went further</th><th>First repeaters</th></
         TestState.Interrupted => $". Cut short after {run.Shots.Count} of {run.Plan.Total}, because the dashboard closed.",
         _ => ".",
     };
+
+    private static string Dot(ShotResult s) => s.Outcome switch
+    {
+        ShotOutcome.PickedUp => s.Hops > 1 ? "far" : "near",
+        ShotOutcome.NoRepeats => "lost",
+        ShotOutcome.Waiting => "due",
+        _ => "void",
+    };
+
+    private static string Summary(List<ShotResult> shots) =>
+        $"{shots.Count} messages: {shots.Count(s => Dot(s) == "far")} went further, {shots.Count(s => Dot(s) == "near")} picked up only, {shots.Count(s => Dot(s) == "lost")} with no repeats heard, {shots.Count(s => Dot(s) is "void" or "due")} not counted";
 
     private static string Share(int part, int whole) => whole == 0 ? "nothing yet" : $"{part} of {whole}";
 

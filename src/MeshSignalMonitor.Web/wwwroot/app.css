@@ -114,6 +114,16 @@ button.primary:hover:enabled { filter: brightness(1.1); }
 button:disabled { opacity: .5; cursor: default; }
 .radios td { padding: 10px 0; } .radios .meta { margin-left: 0; }
 .snr { display: inline-block; min-width: 66px; font-variant-numeric: tabular-nums; }
+.sig { display: inline-block; width: 56px; height: 6px; margin: 0 10px 1px 6px; border-radius: 3px; vertical-align: middle; background: color-mix(in srgb, var(--k0) 18%, transparent); }
+.sig i { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: var(--k0); } .num .sig { margin-right: 0; }
+.progress { height: 8px; margin: 12px 0 8px; border-radius: 4px; background: color-mix(in srgb, var(--k0) 18%, transparent); }
+.progress i { display: block; height: 100%; border-radius: 4px; background: var(--k0); transition: width .4s; }
+.shots { display: grid; grid-template-columns: repeat(10, 12px); gap: 4px; padding-top: 4px; }
+.shots i, p.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--k0); }
+.far { background: var(--k0); } .near { background: linear-gradient(90deg, var(--k0) 50%, transparent 50%); }
+.shots .lost, .legend .lost { border-color: var(--ink2); } .shots .due { border: 2px dotted var(--axis); }
+.shots .void, .legend .void { border-color: var(--axis); background: linear-gradient(45deg, transparent 42%, var(--axis) 42% 58%, transparent 58%); }
+p.legend { margin: 10px 0 0; } p.legend span { display: inline-flex; align-items: center; gap: 6px; }
 .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 10px 0 18px; }
 .facts span, .facts small { color: var(--ink2); font-size: 13px; display: block; } .facts strong { font-size: 20px; font-weight: 600; }
 .meter { display: grid; grid-template-columns: 44px minmax(40px, 180px) auto; align-items: center; gap: 8px; }
@@ -125,4 +135,4 @@ button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 900px) {
     .cols, .cols.even { grid-template-columns: minmax(0, 1fr); } .chat .messages { flex: none; min-height: 0; max-height: 560px; } .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
-@media (max-width: 600px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .meter { grid-template-columns: 1fr; gap: 2px; } .compare { font-size: 13px; } .routers .snr { display: block; } body { padding: 12px; } .wide { display: none; } }
+@media (max-width: 600px) { .shots { grid-template-columns: repeat(5, 12px); } .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .meter { grid-template-columns: 1fr; gap: 2px; } .compare { font-size: 13px; } .routers .snr { display: block; } body { padding: 12px; } .wide { display: none; } }

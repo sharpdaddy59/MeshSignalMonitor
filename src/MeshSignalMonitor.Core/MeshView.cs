@@ -18,6 +18,8 @@ public sealed class MeshView
     private const int EnoughPackets = 30;
     private const double FadeDb = 4;
     private const double MissedPackets = 8;
+    private const double FastestLimit = -7.5; // what LoRa can make out at spreading factor 7; slower settings reach lower
+    private const double ComfortableDb = 20;
 
     private readonly RouterNames _names;
 
@@ -28,6 +30,13 @@ public sealed class MeshView
     /// <summary>Packets per hour of listening, over everything recorded.</summary>
     public double TypicalPerHour { get; }
 
+    /// <summary>The weakest signal received, in dB, which is about as weak as this radio can make out.
+    /// Until something weaker has been heard, the limit of the fastest common setting.</summary>
+    public double Floor { get; }
+
+    /// <summary>How far a signal is above <see cref="Floor"/>, from 0 to 1, where 1 is a comfortable 20 dB or more.</summary>
+    public double Margin(double snr) => Math.Clamp((snr - Floor) / ComfortableDb, 0, 1);
+
     /// <param name="names">Shared by several radios, so that a router is the same one for all of them.</param>
     public MeshView(Snapshot data, DateTimeOffset now, RouterNames? names = null)
     {
@@ -37,6 +46,7 @@ public sealed class MeshView
 
         var hours = ListeningTime(DateTimeOffset.MinValue, now).TotalHours;
         TypicalPerHour = hours > 0 ? data.Receptions.Count / hours : 0;
+        Floor = data.Receptions.Select(r => r.Snr).Append(FastestLimit).Min();
 
         Routers = data.Receptions
             .Select((r, index) => (Reception: r, Index: index))

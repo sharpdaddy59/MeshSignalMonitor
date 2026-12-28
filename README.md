@@ -59,7 +59,9 @@ than 1.14 drop packets with more than 1.
 The **Tests** page sends numbered messages such as `T3 A4/10` (test 3, first radio, message 4 of 10) at
 regular intervals. Several radios take turns, so they face the same conditions. For each radio it shows
 how many messages were picked up, by which repeaters, and how many went further, which means that at
-least one more repeater passed them on. It only knows what your own radios heard.
+least one more repeater passed them on. It only knows what your own radios heard. A row of dots shows
+the same for every message: filled if it went further, half filled if it was only picked up, and empty
+if no repeat was heard.
 
 Every message is repeated all over the area, so a test is limited to 30 messages in all, at least 2
 minutes apart, and can't use the Public channel. Messages that weren't sent, or that the radio didn't
@@ -78,6 +80,9 @@ confirm, are left out of the results. A test stops for good when you press Stop 
 | Unclear | Only a short ID was sent, and it fits several routers |
 
 These limits have only been tried on one mesh so far. If they don't suit yours, please open an issue.
+
+The bar beside each signal shows how much room it has. It is empty at the weakest signal that radio has
+ever received, which is about as weak as it can make out, and full at 20 dB above that.
 
 Many packets carry only a 1-byte router ID. The dashboard counts them towards a router when it
 is the only one heard that fits. `routers.csv` keeps every ID exactly as received.
