@@ -58,3 +58,13 @@ new MutationObserver(() => {
     sessionStorage.recovered = Date.now();
     location.reload();
 }).observe(document.body, { attributes: true, attributeFilter: ['style'], subtree: true });
+
+// In the program's own window, buttons marked data-app ask the window itself to do something.
+const shell = window.chrome?.webview;
+if (shell) {
+    document.documentElement.classList.add('in-app');
+    document.addEventListener('click', e => {
+        const ask = e.target.closest?.('[data-app]')?.dataset.app;
+        if (ask) shell.postMessage(ask);
+    });
+}

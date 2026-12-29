@@ -21,6 +21,8 @@
         }
         @if (wanted.Count == 0) { <a class="chip" href="radios">No radio connected</a> }
         <span class="version" data-tip="The version of Mesh Signal Monitor that is running">@AppVersion.Text</span>
+        @* Only shown in the program's own window, which listens for it. See app.js. *@
+        <button type="button" class="exit" data-app="exit" data-tip="Stop recording and close Mesh Signal Monitor">Exit</button>
     </div>
 </header>
 @code {

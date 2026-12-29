@@ -1,8 +1,8 @@
 # MeshSignalMonitor
 
 See what your [MeshCore](https://github.com/meshcore-dev/MeshCore) companion radio hears. This Windows app
-connects to one or more radios over Bluetooth, logs every packet they receive, and shows it on a local
-web dashboard:
+connects to one or more radios over Bluetooth, logs every packet they receive, and shows it on a
+dashboard in its own window:
 
 - **Router health:** signal strength of each router, judged against its own normal
 - **Messages** on Public and your radio's other channels, with every path a copy took to reach you
@@ -18,6 +18,8 @@ radio's settings.
 
 - Windows 10 (version 2004) or later, 64-bit, with Bluetooth
 - A MeshCore radio with Bluetooth companion firmware, paired in Windows Bluetooth settings
+- For the window: WebView2, which is part of Windows 11 and on nearly every Windows 10 PC. Without it, the
+  dashboard opens in your browser instead.
 
 Disconnect the MeshCore app from the radio first, since a radio accepts one connection at a time.
 
@@ -39,14 +41,31 @@ and use `dashboard.cmd` and `run.cmd`, which keep their records in `data` beside
 
 ## Dashboard
 
-    dashboard.cmd                  # starts logging and opens http://localhost:5080
+    dashboard.cmd                  # starts logging and opens the window
     dashboard.cmd --no-radio       # look at recorded data without connecting
     dashboard.cmd --lan            # also reachable from other devices on the network (no password)
+    dashboard.cmd --no-window      # no window or icon: a console, and the page in your browser
 
 The first time, it opens the **Radios** page: scan, then connect yours. While no radio is connected, the Overview
 says so and offers to connect the ones it knows.
 
-Closing the browser doesn't stop the logging. Ctrl+C in the console window does.
+`--device`, `--data` and `--port` are also accepted, and `--no-browser` together with `--no-window`.
+
+### The window and its icon
+
+Recording goes on for as long as the program runs, whether or not its window is open. While it runs, it
+has an icon in the notification area, by the clock. Windows may keep it behind the **^** there.
+
+- **Closing the window** asks the first time whether to keep recording in the background or to stop and
+  exit. Tick **Don't ask again** to make that the rule. The icon's menu can change it later.
+- **To open the window again**, select the icon, or just start the program again.
+- **To stop recording and exit**, use **Exit** at the right of the top bar, or right-click the icon. If a
+  test is running, it asks first.
+
+The same page is at `http://localhost:5080` in any browser on the PC while the program runs. Shutting down
+or signing out of Windows closes the program properly.
+
+With `--no-window`, Ctrl+C in the console stops it.
 
 ### Several radios
 
@@ -106,9 +125,7 @@ Under that, **Received during the test** shows what each radio heard while the t
 
 Every message is repeated all over the area, so a test is limited to 30 messages in all, at least 2
 minutes apart, and can't use the Public channel. Messages that weren't sent, or that the radio didn't
-confirm, are left out of the results. A test stops for good when you press Stop or close the dashboard.
-
-`--device`, `--data`, `--port` and `--no-browser` are also accepted.
+confirm, are left out of the results. A test stops for good when you press Stop or exit the program.
 
 ### Router status
 
@@ -158,7 +175,10 @@ The `data` folder is ignored by git, as it holds other people's messages.
 | `nodes.tsv` | Names learned from the contact list and from adverts |
 
 `tests.json`, next to `radios.json`, holds the tests and when each message was sent. `markers.tsv`,
-in the same place, holds the markers (time, radio or empty for all, note).
+in the same place, holds the markers (time, radio or empty for all, note). `app.json` holds the window's
+place and what closing it does. `monitor.log` is what a console would show: each packet and message as
+it arrives, and any connection problems. It is replaced once it reaches 2 MB, and the one before is kept
+as `monitor.log.old`.
 
 To start fresh, move or rename the `data` folder while everything is stopped.
 
@@ -186,7 +206,7 @@ Sender names are unverified, and `sent_time` comes from the sender's clock.
 | Project | Contents |
 |---|---|
 | `MeshSignalMonitor.Core` | Bluetooth, packet decoding, sending, recording and analysis |
-| `MeshSignalMonitor.Web` | Blazor dashboard |
+| `MeshSignalMonitor.Web` | Blazor dashboard, and the window and icon around it |
 | `MeshSignalMonitor` | Console monitor |
 
 Every push to `main` is built and tested by GitHub Actions. Pushing a tag such as `v1.2.3` also publishes
