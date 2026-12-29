@@ -68,7 +68,7 @@ public static class BleRadio
             await SendAsync(rx, [CmdDeviceQuery, 3]);
             await Task.Delay(300, stop);
             await SendAsync(rx, [CmdGetContacts]);
-            recorder.Say($"Connected to {info.Name}. Listening; press Ctrl+C to stop.");
+            recorder.Say($"Connected to {info.Name}. Listening.");
 
             listening(info.Name);
 
@@ -142,12 +142,13 @@ public static class BleRadio
                 recorder.Record(DateTimeOffset.Now, (sbyte)frame[1] / 4.0, (sbyte)frame[2], frame[3..]);
                 break;
 
-            // code, public key[32], type, flags, path length, path[64], name[32], ...
+            // code, public key[32], type, flags, path length, path[64], name[32], last advert[4], latitude[4], longitude[4], ...
             case RespContact when frame.Length >= 132:
                 var name = frame.AsSpan(100, 32);
                 var end = name.IndexOf((byte)0);
                 recorder.Learn(new Node(Convert.ToHexStringLower(frame, 1, 32), (NodeType)frame[33],
-                    Encoding.UTF8.GetString(end < 0 ? name : name[..end])));
+                    Encoding.UTF8.GetString(end < 0 ? name : name[..end]),
+                    frame.Length >= 144 ? Position.From(BitConverter.ToInt32(frame, 136), BitConverter.ToInt32(frame, 140)) : null));
                 break;
 
             // code, slot, name[32], key[16]

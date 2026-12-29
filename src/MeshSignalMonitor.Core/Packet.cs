@@ -5,7 +5,17 @@ namespace MeshSignalMonitor;
 
 public enum NodeType { None = 0, Chat = 1, Repeater = 2, Room = 3, Sensor = 4 }
 
-public sealed record Node(string PublicKey, NodeType Type, string Name);
+/// <summary>Where a node says it is, in degrees. Its owner sets this, so it can be rough or wrong.</summary>
+public readonly record struct Position(double Latitude, double Longitude)
+{
+    /// <summary>From the two whole numbers the radios send (millionths of a degree). Null when unset or impossible.</summary>
+    public static Position? From(int latitude, int longitude) =>
+        (latitude, longitude) == (0, 0) || Math.Abs(latitude) > 90_000_000 || Math.Abs(longitude) > 180_000_000
+            ? null
+            : new Position(latitude / 1e6, longitude / 1e6);
+}
+
+public sealed record Node(string PublicKey, NodeType Type, string Name, Position? Position = null);
 
 /// <summary>An over-the-air MeshCore packet (see Packet::readFrom in the firmware).</summary>
 public sealed record Packet(int RouteType, int PayloadType, int HashSize, int Hops, byte[] Path, byte[] Payload)
@@ -56,14 +66,20 @@ public sealed record Packet(int RouteType, int PayloadType, int HashSize, int Ho
 
         var flags = Payload[appData];
         var i = appData + 1;
-        if ((flags & 0x10) != 0) i += 8;
+        Position? position = null;
+        if ((flags & 0x10) != 0)
+        {
+            if (i + 8 <= Payload.Length)
+                position = Position.From(BitConverter.ToInt32(Payload, i), BitConverter.ToInt32(Payload, i + 4));
+            i += 8;
+        }
         if ((flags & 0x20) != 0) i += 2;
         if ((flags & 0x40) != 0) i += 2;
         var name = (flags & 0x80) != 0 && i < Payload.Length
             ? Encoding.UTF8.GetString(Payload, i, Payload.Length - i).TrimEnd('\0')
             : "";
 
-        return new Node(Convert.ToHexStringLower(Payload, 0, 32), (NodeType)(flags & 0x0F), name);
+        return new Node(Convert.ToHexStringLower(Payload, 0, 32), (NodeType)(flags & 0x0F), name, position);
     }
 
     /// <summary>

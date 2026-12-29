@@ -45,9 +45,9 @@ public sealed class Recorder : IDisposable
         if (messages) _messagesPath = Path.Combine(folder, "messages.csv");
 
         if (File.Exists(_nodesPath))
-            foreach (var parts in File.ReadLines(_nodesPath).Select(l => l.Split('\t', 3)))
-                if (parts.Length == 3 && Enum.TryParse<NodeType>(parts[1], out var type))
-                    _nodes[parts[0]] = new Node(parts[0], type, parts[2]);
+            foreach (var parts in File.ReadLines(_nodesPath).Select(l => l.Split('\t')))
+                if (parts.Length >= 3 && Enum.TryParse<NodeType>(parts[1], out var type))
+                    _nodes[parts[0]] = new Node(parts[0], type, parts[2], ReadPosition(parts));
 
         // Replaying the log makes the summary cover every run, not just this one.
         if (File.Exists(logPath))
@@ -193,7 +193,7 @@ public sealed class Recorder : IDisposable
 
     public void Learn(Node node)
     {
-        lock (_gate) LearnUnlocked(node);
+        lock (_gate) LearnUnlocked(node, heard: false);
     }
 
     /// <summary>A channel slot read from the radio; an unused slot has no name.</summary>
@@ -233,10 +233,27 @@ public sealed class Recorder : IDisposable
     /// <summary>Text from strangers must not carry line breaks or terminal escape codes.</summary>
     private static string Clean(string text) => string.Concat(text.Select(c => char.IsControl(c) ? ' ' : c));
 
-    private void LearnUnlocked(Node node)
+    private static Position? ReadPosition(string[] parts) =>
+        parts.Length >= 5
+        && double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var latitude)
+        && double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out var longitude)
+            ? new Position(latitude, longitude)
+            : null;
+
+    private static string Line(Node node) => node.Position is { } p
+        ? string.Create(CultureInfo.InvariantCulture, $"{node.PublicKey}\t{node.Type}\t{node.Name}\t{p.Latitude:0.######}\t{p.Longitude:0.######}\n")
+        : $"{node.PublicKey}\t{node.Type}\t{node.Name}\n";
+
+    /// <param name="heard">
+    /// True for an advert just heard, whose position is the newest there is. The radio's contact list can be
+    /// older, so its position only fills a gap. A node that sends no position keeps the one known before.
+    /// </param>
+    private void LearnUnlocked(Node node, bool heard)
     {
         node = node with { Name = Clean(node.Name) };
-        if (node.Name.Length == 0 || (_nodes.TryGetValue(node.PublicKey, out var old) && old == node)) return;
+        _nodes.TryGetValue(node.PublicKey, out var old);
+        if (old?.Position is not null && (node.Position is null || !heard)) node = node with { Position = old.Position };
+        if (node.Name.Length == 0 || old == node) return;
         _nodes[node.PublicKey] = node;
         _nodesChanged = true;
         Version++;
@@ -249,7 +266,7 @@ public sealed class Recorder : IDisposable
         if (Packet.TryParse(raw) is not { } packet) return null;
         var reception = new Reception(time, _radio, snr, rssi, packet);
         _receptions.Add(reception);
-        if (packet.TryReadAdvert() is { } node) LearnUnlocked(node);
+        if (packet.TryReadAdvert() is { } node) LearnUnlocked(node, heard: true);
         if (_messagesPath is not null && _messages.Add(reception) && !_replaying
             && GroupText.TryDecrypt(packet, _channels.Values) is { } message)
             Say($"{time:HH:mm:ss}  [{message.Channel}] {Clean(message.Sender)}: {Clean(message.Text)}");
@@ -265,7 +282,7 @@ public sealed class Recorder : IDisposable
         {
             if (_nodesChanged)
             {
-                Replace(_nodesPath, string.Concat(_nodes.Values.Select(n => $"{n.PublicKey}\t{n.Type}\t{n.Name}\n")), bom: false);
+                Replace(_nodesPath, string.Concat(_nodes.Values.Select(Line)), bom: false);
                 _nodesChanged = false;
             }
             Replace(_listeningPath, string.Concat(_listening.Select(l => $"{l.Start:O},{l.End:O}\n")), bom: false);

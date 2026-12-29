@@ -172,7 +172,7 @@ The `data` folder is ignored by git, as it holds other people's messages.
 | `channels.txt` | Names of the hashtag channels seen on the radio |
 | `packets.csv` | Every packet received (time, SNR, RSSI, raw bytes) |
 | `listening.csv` | When the radio was connected (start, end) |
-| `nodes.tsv` | Names learned from the contact list and from adverts |
+| `nodes.tsv` | Names learned from the contact list and from adverts, and the position (latitude, longitude) of each node that sends one |
 
 `tests.json`, next to `radios.json`, holds the tests and when each message was sent. `markers.tsv`,
 in the same place, holds the markers (time, radio or empty for all, note). `app.json` holds the window's
