@@ -45,7 +45,8 @@ public static class Merge
             .OrderBy(m => m.Copies[0].Time).ToList();
         return new Snapshot(
             Transmissions(receptions).Select(g => g.MaxBy(r => r.Snr)!).ToList(),
-            radios.SelectMany(s => s.Nodes).DistinctBy(n => n.PublicKey).ToList(),
+            // One radio may know where a node is while another only has its name.
+            radios.SelectMany(s => s.Nodes).GroupBy(n => n.PublicKey).Select(g => g.FirstOrDefault(n => n.Position is not null) ?? g.First()).ToList(),
             messages,
             copies.Count - messages.Count,
             Union(radios.SelectMany(s => s.Listening)),

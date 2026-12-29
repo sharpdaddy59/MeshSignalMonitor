@@ -21,6 +21,10 @@ public sealed class RadioHub(RadioStore store) : IAsyncDisposable
 
     public IReadOnlyList<Radio> Radios => _radios;
 
+    public Position? PositionOf(string name) => store.Radios.FirstOrDefault(r => r.Name == name)?.Position;
+
+    public void SetPosition(string name, Position? position) => store.SetPosition(name, position);
+
     /// <summary>Opens the records of every known radio, and connects those that were in use last time.</summary>
     public async Task StartAsync(bool connect)
     {
@@ -72,6 +76,8 @@ public sealed class RadioHub(RadioStore store) : IAsyncDisposable
     private Radio Open(KnownRadio known)
     {
         var radio = new Radio(known.Name, new Recorder(store.FolderOf(known), known.Name) { ConsolePrefix = known.Name + "  " });
+        // Where the radio says it is will do until the user says otherwise.
+        radio.Monitor.Ready = link => store.SetPosition(known.Name, link.Position, onlyIfUnknown: true);
         _radios = [.. _radios, radio];
         return radio;
     }

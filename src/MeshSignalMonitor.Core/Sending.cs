@@ -11,6 +11,9 @@ public sealed record SentMessage(DateTimeOffset Time, string Radio, GroupText Te
 /// <param name="Transmit">One call at a time. Sends text to a channel slot with the given timestamp; throws unless the radio accepted it.</param>
 public sealed record RadioLink(string Sender, int? IdBytes, Func<byte, DateTimeOffset, string, Task> Transmit)
 {
+    /// <summary>Where the radio says it is, if it has been told.</summary>
+    public Position? Position { get; init; }
+
     private const int MaxText = 160; // the firmware cuts off "sender: text" beyond this many bytes
 
     public int MaxBytes => MaxText - Encoding.UTF8.GetByteCount(Sender) - 2;

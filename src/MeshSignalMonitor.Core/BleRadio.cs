@@ -41,6 +41,7 @@ public static class BleRadio
         var contactsDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         string? sender = null;
         int? idBytes = null;
+        Position? position = null;
         TaskCompletionSource<byte[]>? answer = null; // set while a message waits for the radio's OK
         void OnFrame(GattCharacteristic _, GattValueChangedEventArgs args)
         {
@@ -52,6 +53,7 @@ public static class BleRadio
                 if (frame is [RespEndOfContacts, ..]) contactsDone.TrySetResult();
                 if (frame is [RespOk or RespError, ..]) Volatile.Read(ref answer)?.TrySetResult(frame);
                 sender = ReadSender(frame) ?? sender;
+                position = ReadPosition(frame) ?? position;
                 idBytes = ReadIdBytes(frame) ?? idBytes;
             }
             catch (Exception e) { recorder.Say($"Error handling a frame: {e.Message}"); }
@@ -98,7 +100,7 @@ public static class BleRadio
                 catch (TimeoutException) { throw new IOException("The radio didn't confirm the message. It may or may not have been sent."); }
                 finally { Volatile.Write(ref answer, null); }
             }
-            if (sender is not null) ready(new RadioLink(sender, idBytes, TransmitAsync));
+            if (sender is not null) ready(new RadioLink(sender, idBytes, TransmitAsync) { Position = position });
 
             while (true)
             {
@@ -128,6 +130,10 @@ public static class BleRadio
     /// <summary>The radio's own name, which ends its answer to the greeting.</summary>
     public static string? ReadSender(byte[] frame) =>
         frame is [RespSelfInfo, ..] && frame.Length > 58 ? Encoding.UTF8.GetString(frame, 58, frame.Length - 58).TrimEnd('\0') : null;
+
+    /// <summary>Where the radio says it is, from the same answer: code, type, power[2], public key[32], latitude[4], longitude[4], ...</summary>
+    public static Position? ReadPosition(byte[] frame) =>
+        frame is [RespSelfInfo, ..] && frame.Length >= 44 ? Position.From(BitConverter.ToInt32(frame, 36), BitConverter.ToInt32(frame, 40)) : null;
 
     /// <summary>Bytes per router ID in packets the radio sends. Firmware too old to say so doesn't report it.</summary>
     public static int? ReadIdBytes(byte[] frame) =>

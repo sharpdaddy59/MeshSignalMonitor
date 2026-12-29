@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -13,6 +14,20 @@ public readonly record struct Position(double Latitude, double Longitude)
         (latitude, longitude) == (0, 0) || Math.Abs(latitude) > 90_000_000 || Math.Abs(longitude) > 180_000_000
             ? null
             : new Position(latitude / 1e6, longitude / 1e6);
+
+    /// <summary>Reads "latitude, longitude" in degrees, as map apps show it: "12.3456, -98.7654".</summary>
+    public static Position? TryParse(string? text)
+    {
+        var parts = (text ?? "").Split([',', ';', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 2
+            && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var latitude)
+            && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var longitude)
+            && Math.Abs(latitude) <= 90 && Math.Abs(longitude) <= 180 && (latitude, longitude) != (0, 0)
+                ? new Position(Math.Round(latitude, 6), Math.Round(longitude, 6))
+                : null;
+    }
+
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Latitude:0.####}, {Longitude:0.####}");
 }
 
 public sealed record Node(string PublicKey, NodeType Type, string Name, Position? Position = null);

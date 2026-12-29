@@ -160,3 +160,15 @@ h3 { font-size: 14px; margin: 18px 0 6px; }
 .flag::before { content: ""; position: absolute; top: 0; left: 0; border: solid transparent; border-width: 6px 4.5px 0; border-top-color: var(--ink); } .flag:hover { opacity: 1; }
 .during { position: absolute; top: -7px; height: 4px; min-width: 4px; border-radius: 2px; background: var(--ink2); } .during:hover { background: var(--ink); }
 table.narrow { width: auto; } .narrow th, .narrow td { padding-right: 36px; } .results th, .results td:nth-child(3), .results td:nth-child(4) { white-space: nowrap; }
+.radar { max-width: 640px; margin: 10px auto 0; } .radar svg { display: block; width: 100%; height: auto; }
+.radar .ring { fill: none; stroke: var(--grid); vector-effect: non-scaling-stroke; } .radar .rim { stroke: var(--axis); }
+.radar text { fill: var(--ink2); font-size: 4px; } .radar .compass text { text-anchor: middle; font-weight: 600; } .radar .name { fill: var(--ink); font-size: 4.2px; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.radar .picked { stroke: var(--k1); stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .85; } .radar .picked.guess { stroke-dasharray: 2 6; }
+.radar .home { fill: var(--ink); stroke: var(--surface); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.radar .hit { fill: transparent; } .radar .go { cursor: pointer; } .radar .pt:hover .spot { stroke: var(--ink); }
+.radar .spot { stroke: var(--surface); stroke-width: 2px; vector-effect: non-scaling-stroke; } .radar .unheard { fill: var(--surface); stroke: var(--k1); }
+.radar .maybe { fill: none; stroke: var(--ink2); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+p.maplegend { justify-content: center; } p.maplegend i { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; border: 0; }
+p.maplegend i.spot1 { background: color-mix(in srgb, var(--k0) 30%, var(--surface)); margin-right: -3px; } p.maplegend i.spot2 { background: var(--k0); }
+p.maplegend i.stroke { width: 18px; height: 3px; border-radius: 2px; background: var(--k1); } p.maplegend i.dashes { width: 18px; height: 3px; border-radius: 0; background: linear-gradient(90deg, var(--k1) 50%, transparent 50%) 0 0 / 6px 100%; } p.maplegend i.hollow { border: 2px solid var(--k1); } p.maplegend i.ringed { border: 1px dashed var(--ink2); }
+.routers tr.still { cursor: default; } .unsure { margin-left: 5px; cursor: help; } .places td:first-child { width: 1%; white-space: nowrap; padding-right: 24px; font-weight: 500; } .places .plan { margin: 0; } .places input { width: 220px; }

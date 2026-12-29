@@ -127,6 +127,26 @@ Every message is repeated all over the area, so a test is limited to 30 messages
 minutes apart, and can't use the Public channel. Messages that weren't sent, or that the radio didn't
 confirm, are left out of the results. A test stops for good when you press Stop or exit the program.
 
+### Map
+
+The Map page draws the routers around your radio by distance and direction: your radio in the middle, north up,
+with rings for distance. There is no street map behind it, so it works without internet and nothing is sent
+anywhere.
+
+- A dot is a router you hear, placed where its owner says it is. The stronger its colour, the stronger its signal.
+- An orange line goes to each router that picked up messages you sent from the dashboard. A thicker line means more messages.
+- A hollow dot picked up your messages without being heard itself.
+- Packets often carry only a short ID, which can fit several routers. They are then counted for the one of those
+  you hear, or else the nearest. That is likely right but not certain, so the map marks it: a dashed line or
+  ring and the word "probably" where everything about a router rests on short IDs, and a "?" where only part does.
+
+The table beside it lists the same routers with distance, direction, signal and counts. Routers that don't tell
+their position are listed under "Position unknown". Owners set positions by hand, so some are rough or wrong.
+
+The page needs to know where your radio is. A radio that has its own position set fills this in when it
+connects. Otherwise type the latitude and longitude at the bottom of the page. It is kept in `radios.json` on
+your PC only. Keep in mind that a screenshot of the map shows roughly where you are.
+
 ### Router status
 
 When any router is fading or quiet, the **Need a look** tile is outlined. Select it to list only those.
@@ -161,7 +181,7 @@ Run either this or the dashboard, not both.
 
 ## Files in `data/`
 
-Each radio has its own files in `data/radios/<name>/`. `radios.json` lists the radios and their folders.
+Each radio has its own files in `data/radios/<name>/`. `radios.json` lists the radios, their folders and, once known, where each radio is.
 The `data` folder is ignored by git, as it holds other people's messages.
 
 | File | Contents |

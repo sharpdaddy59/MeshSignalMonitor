@@ -4,14 +4,16 @@ namespace MeshSignalMonitor;
 
 /// <param name="Folder">Where its files are, relative to the data folder.</param>
 /// <param name="Connect">Whether the dashboard connects to it on starting.</param>
-public sealed record KnownRadio(string Name, string Folder, bool Connect);
+/// <param name="Position">Where it is, if known: typed in by the user, or as the radio itself tells.</param>
+public sealed record KnownRadio(string Name, string Folder, bool Connect, Position? Position = null);
 
 /// <summary>Remembers the radios in use. Each has its own files, since each hears a different mesh.</summary>
 public sealed class RadioStore
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private readonly string _path;
-    private List<KnownRadio> _radios;
+    private readonly Lock _gate = new();
+    private volatile List<KnownRadio> _radios;
 
     public string DataFolder { get; }
     public IReadOnlyList<KnownRadio> Radios => _radios;
@@ -31,6 +33,7 @@ public sealed class RadioStore
     public KnownRadio GetOrAdd(string name)
     {
         name = RadioScanner.ShortName(name.Trim());
+        using var _ = _gate.EnterScope();
         if (_radios.Find(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } known) return known;
 
         // The name comes from the radio, so only harmless characters make it into a path.
@@ -45,7 +48,19 @@ public sealed class RadioStore
 
     public void SetConnect(string name, bool connect)
     {
+        using var _ = _gate.EnterScope();
         _radios = _radios.Select(r => r.Name == name ? r with { Connect = connect } : r).ToList();
+        Save();
+    }
+
+    /// <param name="position">Null to forget it.</param>
+    /// <param name="onlyIfUnknown">For what the radio itself tells, which must not replace what the user typed in.</param>
+    public void SetPosition(string name, Position? position, bool onlyIfUnknown = false)
+    {
+        using var _ = _gate.EnterScope();
+        if (_radios.Find(r => r.Name == name) is not { } radio || radio.Position == position) return;
+        if (onlyIfUnknown && radio.Position is not null) return;
+        _radios = _radios.Select(r => r.Name == name ? r with { Position = position } : r).ToList();
         Save();
     }
 

@@ -21,6 +21,9 @@ public sealed class RadioMonitor(string device, Recorder recorder, TimeSpan save
     /// <summary>Null unless the radio is connected and ready to send.</summary>
     public RadioLink? Link => _link;
 
+    /// <summary>Called each time the radio has connected and told about itself.</summary>
+    public Action<RadioLink>? Ready { get; set; }
+
     /// <summary>Transmits a message on the mesh. Throws an IOException with the reason if that failed.</summary>
     public async Task<SentMessage> SendAsync(string channel, string text)
     {
@@ -67,7 +70,11 @@ public sealed class RadioMonitor(string device, Recorder recorder, TimeSpan save
                     {
                         recorder.MarkListening(DateTimeOffset.Now);
                         if (_status.State != LinkState.Connected) Set(LinkState.Connected, name);
-                    }, link => _link = link, stop);
+                    }, link =>
+                    {
+                        _link = link;
+                        Ready?.Invoke(link);
+                    }, stop);
                 }
                 finally { _link = null; }
             }
