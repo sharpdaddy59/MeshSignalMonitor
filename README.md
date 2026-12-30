@@ -212,6 +212,14 @@ channel is connected. `messages.csv` is rebuilt from `packets.csv`, so it includ
 earlier runs, and is written once the channels have been read. Direct messages cannot be decoded.
 Sender names are unverified, and `sent_time` comes from the sender's clock.
 
+Only messages heard while the monitor is connected are recorded. The radio keeps no history of
+received packets, so anything that arrives while the monitor is disconnected, or while another app
+such as the MeshCore phone app is connected, never appears. A radio does not hear its own
+transmissions either, so a message sent from another app shows only if a second monitored radio
+heard it. The monitor leaves the radio's queue of unread messages alone, so those messages are
+still waiting when you open the MeshCore app. For a complete record, keep the monitor connected
+to that radio.
+
 ## Reading the numbers
 
 - A reading is credited to the last hop of a flood packet (or to a router's own zero-hop advert).
