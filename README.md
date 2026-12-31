@@ -10,8 +10,12 @@ dashboard in its own window:
 - **Radio comparison:** what one radio hears and another misses
 - **Sending** channel messages, and which repeaters picked them up
 - **Tests** that send numbered messages at intervals, to compare radios, antennas or times of day
+- **Ping:** which repeaters hear your radio directly, and how well
+- **Map** of the routers around you by distance and direction
 
-It transmits only when you press Send or while a test you started is running, and never changes your
+![The Overview page: routers heard by two radios, messages and packets over time](docs/screenshots/overview.png)
+
+It transmits only when you press Send or Ping, or while a test you started is running, and never changes your
 radio's settings.
 
 ## Requirements
@@ -113,6 +117,8 @@ than 1.14 drop packets with more than 1.
 
 ### Ping
 
+![A ping and a ping test: which repeaters answered each radio, and the signal both ways](docs/screenshots/ping.png)
+
 **Ping** on the **Tests** page asks every repeater within direct reach of a radio how well it hears that
 radio. Each one that answers is listed with the signal both ways: how well it received the ping, and
 how well your radio received its answer. This is the quickest way to find out which repeaters hear you,
@@ -125,6 +131,8 @@ prove that a repeater can't hear you. The radio needs companion firmware that kn
 (`CMD_SEND_CONTROL_DATA`); if it refuses, the page says so.
 
 ### Tests
+
+![A finished test: how many messages from each radio were picked up, and by which repeaters](docs/screenshots/test.png)
 
 The **Tests** page sends numbered messages such as `T3 A4/10` (test 3, first radio, message 4 of 10) at
 regular intervals. Several radios take turns, so they face the same conditions. For each radio it shows
@@ -146,6 +154,8 @@ pings in all, at least 1 minute apart.
 
 ### Map
 
+![The Map page: routers by distance and direction, with the ones that picked up your messages](docs/screenshots/map.png)
+
 The Map page draws the routers around your radio by distance and direction: your radio in the middle, north up,
 with rings for distance. There is no street map behind it, so it works without internet and nothing is sent
 anywhere.
@@ -165,6 +175,8 @@ connects. Otherwise type the latitude and longitude at the bottom of the page. I
 your PC only. Keep in mind that a screenshot of the map shows roughly where you are.
 
 ### Router status
+
+![A router page: signal at each radio over seven days, with markers](docs/screenshots/router.png)
 
 When any router is fading or quiet, the **Need a look** tile is outlined. Select it to list only those.
 
