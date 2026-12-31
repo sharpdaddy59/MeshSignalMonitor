@@ -17,7 +17,7 @@ public static class BleRadio
     private const byte RespOk = 0, RespError = 1, RespSelfInfo = 5, RespDeviceInfo = 13;
     private const byte RespContact = 3, RespEndOfContacts = 4, RespChannelInfo = 18;
     private const int ChannelSlots = 40; // slots past the radio's limit just return an error
-    private const byte PushLogRxData = 0x88;
+    private const byte PushLogRxData = 0x88, PushControlData = 0x8E;
 
     /// <param name="ready">Called once the radio can be asked to send.</param>
     /// <param name="listening">Called on connecting and whenever the radio proves it is still there.</param>
@@ -42,7 +42,9 @@ public static class BleRadio
         string? sender = null;
         int? idBytes = null;
         Position? position = null;
-        TaskCompletionSource<byte[]>? answer = null; // set while a message waits for the radio's OK
+        TaskCompletionSource<byte[]>? answer = null; // set while a message or ping waits for the radio's OK
+        uint pingTag = 0; // not 0 while answers to a ping are awaited
+        var pingReplies = new List<PingReply>();
         void OnFrame(GattCharacteristic _, GattValueChangedEventArgs args)
         {
             Interlocked.Exchange(ref lastFrame, Environment.TickCount64);
@@ -52,6 +54,9 @@ public static class BleRadio
                 Handle(frame, recorder);
                 if (frame is [RespEndOfContacts, ..]) contactsDone.TrySetResult();
                 if (frame is [RespOk or RespError, ..]) Volatile.Read(ref answer)?.TrySetResult(frame);
+                if (frame is [PushControlData, ..] && Volatile.Read(ref pingTag) is not 0 and var tag && Ping.TryReadReply(frame, tag) is { } reply)
+                    lock (pingReplies)
+                        if (!pingReplies.Exists(r => r.Id == reply.Id)) pingReplies.Add(reply);
                 sender = ReadSender(frame) ?? sender;
                 position = ReadPosition(frame) ?? position;
                 idBytes = ReadIdBytes(frame) ?? idBytes;
@@ -86,21 +91,35 @@ public static class BleRadio
             recorder.ChannelsLoaded();
             listening(info.Name);
 
-            // From here on nothing else is answered with a bare OK or error, so one that arrives is about the message.
-            async Task TransmitAsync(byte slot, DateTimeOffset stamp, string text)
+            // From here on nothing else is answered with a bare OK or error, so one that arrives is about what was just asked.
+            async Task ConfirmedAsync(byte[] frame, string what, string refused)
             {
                 try
                 {
                     var waiting = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
                     Volatile.Write(ref answer, waiting);
-                    await SendAsync(rx, ChannelTextFrame(slot, stamp, text));
+                    await SendAsync(rx, frame);
                     var reply = await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10), stop);
-                    if (reply[0] != RespOk) throw new IOException($"The radio refused the message (error {(reply.Length > 1 ? reply[1] : 0)}).");
+                    if (reply[0] != RespOk) throw new IOException($"The radio refused the {what} (error {(reply.Length > 1 ? reply[1] : 0)}).{refused}");
                 }
-                catch (TimeoutException) { throw new IOException("The radio didn't confirm the message. It may or may not have been sent."); }
+                catch (TimeoutException) { throw new IOException($"The radio didn't confirm the {what}. It may or may not have been sent."); }
                 finally { Volatile.Write(ref answer, null); }
             }
-            if (sender is not null) ready(new RadioLink(sender, idBytes, TransmitAsync) { Position = position });
+            Task TransmitAsync(byte slot, DateTimeOffset stamp, string text) => ConfirmedAsync(ChannelTextFrame(slot, stamp, text), "message", "");
+            async Task<IReadOnlyList<PingReply>> PingAsync(TimeSpan listen)
+            {
+                var tag = (uint)Random.Shared.Next(1, int.MaxValue);
+                lock (pingReplies) pingReplies.Clear();
+                Volatile.Write(ref pingTag, tag);
+                try
+                {
+                    await ConfirmedAsync(Ping.Request(tag), "ping", " Its firmware may be too old for pings.");
+                    await Task.Delay(listen, stop);
+                    lock (pingReplies) return pingReplies.OrderByDescending(r => r.HeardUs).ToList();
+                }
+                finally { Volatile.Write(ref pingTag, 0); }
+            }
+            if (sender is not null) ready(new RadioLink(sender, idBytes, TransmitAsync) { Position = position, SendPing = PingAsync });
 
             while (true)
             {

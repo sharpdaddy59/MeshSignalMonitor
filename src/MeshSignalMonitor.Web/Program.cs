@@ -76,7 +76,7 @@ catch (IOException e)
 {
     return Fail($"Could not start the web page: {e.Message}");
 }
-Console.WriteLine($"Mesh Signal Monitor {AppVersion.Text}");
+Console.WriteLine($"MeshCore Signal Monitor {AppVersion.Text}");
 
 if (window)
 {

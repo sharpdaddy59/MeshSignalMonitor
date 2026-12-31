@@ -73,6 +73,12 @@ public sealed class RadioHub(RadioStore store) : IAsyncDisposable
     public bool CanSend(string name, string channel) =>
         _radios.FirstOrDefault(r => r.Name == name) is { Monitor.Link: not null } radio && radio.Recorder.SlotOf(channel) is not null;
 
+    /// <summary>Pings from a radio. Throws an IOException with the reason if that failed.</summary>
+    public Task<Ping> PingAsync(string name) =>
+        _radios.FirstOrDefault(r => r.Name == name)?.Monitor.PingAsync() ?? throw new IOException($"There is no radio {name}.");
+
+    public bool CanPing(string name) => _radios.FirstOrDefault(r => r.Name == name) is { Monitor.Link.SendPing: not null };
+
     private Radio Open(KnownRadio known)
     {
         var radio = new Radio(known.Name, new Recorder(store.FolderOf(known), known.Name) { ConsolePrefix = known.Name + "  " });

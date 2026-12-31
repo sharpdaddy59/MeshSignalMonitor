@@ -111,6 +111,19 @@ radios hear. The dot beside it means the same as on the Tests page. "No repeats 
 hearing. The box also shows how many bytes per router ID the radio uses. Repeaters with firmware older
 than 1.14 drop packets with more than 1.
 
+### Ping
+
+**Ping** on the **Tests** page asks every repeater within direct reach of a radio how well it hears that
+radio. Each one that answers is listed with the signal both ways: how well it received the ping, and
+how well your radio received its answer. This is the quickest way to find out which repeaters hear you,
+which listening alone can't tell.
+
+A ping and its answers are not passed on by anyone, so it loads the mesh far less than a message, and
+it says nothing about what lies beyond your nearest repeaters. A repeater answers at most 4 pings in 2
+minutes, from anyone. Repeaters that are hidden or run old firmware never answer, so silence doesn't
+prove that a repeater can't hear you. The radio needs companion firmware that knows the command
+(`CMD_SEND_CONTROL_DATA`); if it refuses, the page says so.
+
 ### Tests
 
 The **Tests** page sends numbered messages such as `T3 A4/10` (test 3, first radio, message 4 of 10) at
@@ -126,6 +139,10 @@ Under that, **Received during the test** shows what each radio heard while the t
 Every message is repeated all over the area, so a test is limited to 30 messages in all, at least 2
 minutes apart, and can't use the Public channel. Messages that weren't sent, or that the radio didn't
 confirm, are left out of the results. A test stops for good when you press Stop or exit the program.
+
+A test can send pings in place of messages. It then shows, for each radio, how many pings every
+repeater answered and the typical signal both ways. A ping test needs no channel, and may send up to 60
+pings in all, at least 1 minute apart.
 
 ### Map
 
@@ -189,6 +206,7 @@ The `data` folder is ignored by git, as it holds other people's messages.
 | `routers.csv` | Summary per router, over all runs |
 | `messages.csv` | Channel messages, one row each, with every path a copy arrived by |
 | `sent.tsv` | Messages sent from the dashboard |
+| `pings.csv` | Pings sent from the dashboard, with one line for each repeater that answered |
 | `channels.txt` | Names of the hashtag channels seen on the radio |
 | `packets.csv` | Every packet received (time, SNR, RSSI, raw bytes) |
 | `listening.csv` | When the radio was connected (start, end) |

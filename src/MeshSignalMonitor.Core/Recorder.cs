@@ -14,11 +14,12 @@ public sealed class Recorder : IDisposable
     private bool _nodesChanged;
     private readonly List<Reception> _receptions = [];
     private readonly List<Listening> _listening = [];
-    private readonly string _radio, _listeningPath, _sentPath, _channelsPath;
+    private readonly string _radio, _listeningPath, _sentPath, _channelsPath, _pingsPath;
     private readonly MessageLog _messages = new();
     private readonly Dictionary<int, Channel> _channels = new() { [-1] = Channel.Public };
     private readonly string? _messagesPath;
     private readonly List<SentMessage> _sent = [];
+    private readonly List<Ping> _pings = [];
     private bool _channelsLoaded, _replaying = true;
 
     public string SummaryPath { get; }
@@ -41,6 +42,7 @@ public sealed class Recorder : IDisposable
         _listeningPath = Path.Combine(folder, "listening.csv");
         _sentPath = Path.Combine(folder, "sent.tsv");
         _channelsPath = Path.Combine(folder, "channels.txt");
+        _pingsPath = Path.Combine(folder, "pings.csv");
         SummaryPath = Path.Combine(folder, "routers.csv");
         if (messages) _messagesPath = Path.Combine(folder, "messages.csv");
 
@@ -62,6 +64,7 @@ public sealed class Recorder : IDisposable
         _replaying = false;
         LoadChannels();
         LoadSent();
+        if (File.Exists(_pingsPath)) _pings.AddRange(Ping.FromCsv(File.ReadLines(_pingsPath), radio));
         LoadListening();
         var isNew = !File.Exists(logPath);
         _log = new StreamWriter(new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
@@ -109,6 +112,25 @@ public sealed class Recorder : IDisposable
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 Say($"The message was sent, but could not be saved: {e.Message}");
+            }
+        }
+    }
+
+    /// <summary>Keeps a ping and its answers.</summary>
+    public void RecordPing(Ping ping)
+    {
+        lock (_gate)
+        {
+            _pings.Add(ping);
+            Version++;
+            Say($"{ping.Time:HH:mm:ss}  ping: {(ping.Replies.Count == 1 ? "1 repeater" : $"{ping.Replies.Count} repeaters")} answered");
+            try
+            {
+                File.AppendAllText(_pingsPath, (File.Exists(_pingsPath) ? "" : Ping.CsvHeader + "\n") + ping.ToCsv());
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Say($"The ping was sent, but could not be saved: {e.Message}");
             }
         }
     }
@@ -173,7 +195,7 @@ public sealed class Recorder : IDisposable
             var messages = _messages.Read(ChannelList());
             return new Snapshot(_receptions.ToArray(), _nodes.Values.ToArray(), messages,
                 _messages.Count - messages.Count, _listening.ToArray(),
-                _channels.OrderBy(c => c.Key < -1).ThenBy(c => c.Key).Select(c => c.Value.Name).Distinct().ToList()) { Sent = _sent.ToArray() };
+                _channels.OrderBy(c => c.Key < -1).ThenBy(c => c.Key).Select(c => c.Value.Name).Distinct().ToList()) { Sent = _sent.ToArray(), Pings = _pings.ToArray() };
         }
     }
 

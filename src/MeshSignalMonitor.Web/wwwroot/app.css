@@ -81,6 +81,7 @@ a.button { text-decoration: none; }
 .plan { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
 .plan input[type=number] { width: 72px; }
 .results td { vertical-align: top; } .results td:last-child { min-width: 180px; }
+.results.pings { width: auto; } .results.pings th, .results.pings td { padding-right: 36px; white-space: nowrap; } .results.pings td:last-child { min-width: 0; }
 .send select, .send input, .plan select, .plan input:not([type=checkbox]), .choices select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 4px 8px; max-width: 100%; }
 .send input { flex: 1; min-width: 0; padding: 7px 10px; }
 .send .over { color: var(--critical); font-weight: 600; }

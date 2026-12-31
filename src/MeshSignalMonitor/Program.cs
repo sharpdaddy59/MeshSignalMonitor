@@ -46,7 +46,7 @@ catch (IOException e)
 }
 using var _ = recorder;
 
-Console.WriteLine($"Mesh Signal Monitor {AppVersion.Text}");
+Console.WriteLine($"MeshCore Signal Monitor {AppVersion.Text}");
 Console.WriteLine($"Data folder: {Path.GetFullPath(folder)} ({recorder.Packets} packets from earlier runs)");
 Console.WriteLine("Press Ctrl+C to stop.");
 await new RadioMonitor(device, recorder, interval).RunAsync(stop.Token);

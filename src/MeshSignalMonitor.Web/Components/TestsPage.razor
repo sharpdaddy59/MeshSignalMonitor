@@ -1,6 +1,7 @@
 @page "/tests"
 @inherits LivePage
 @inject NavigationManager Nav
+@inject RadioHub Hub
 @{
     var now = DateTimeOffset.Now;
     var all = Feed.Picture.All;
@@ -8,6 +9,44 @@
 }
 <TopBar />
 <h1 class="hide">Tests</h1>
+
+<section class="card">
+    <h2>Ping <Info Text="Asks every repeater within direct reach how well it hears the radio. Nothing is passed on, so this is about your nearest repeaters only. A repeater answers a few pings a minute at most, from anyone, and some never answer." /></h2>
+    <p class="sub">Shows which repeaters hear a radio directly, and how well.</p>
+    @{ var canPing = Feed.Picture.Radios.Where(r => r.Sending?.SendPing is not null).ToList(); }
+    @if (canPing.Count == 0) { <p class="empty">Connect a radio first, and wait until its channels have been read.</p> }
+    else
+    {
+        <div class="plan">
+            @foreach (var r in canPing)
+            {
+                <button @key="r.Name" disabled="@(_pinging is not null || Runner.Current is not null)" @onclick="() => PingFrom(r.Name)">@(_pinging == r.Name ? "Listening…" : $"Ping from {r.Name}")</button>
+            }
+            @if (Runner.Current is not null) { <span class="meta">Not while a test runs.</span> }
+        </div>
+    }
+    @if (_pingError is not null) { <p class="notice" role="alert">@_pingError</p> }
+    @foreach (var r in Feed.Picture.Radios)
+    {
+        if (r.View.Data.Pings is [.., var last])
+        {
+            <h3 @key="r.Name">@r.Name, @(last.Time.Date == now.Date ? "" : last.Time.ToString("ddd d MMM ", CultureInfo.CurrentCulture))@last.Time.ToString("HH:mm:ss")</h3>
+            @if (last.Replies.Count == 0) { <p class="empty">No repeater answered.</p> }
+            else
+            {
+                <div class="scroll"><table class="narrow">
+                    <thead><tr><th>Repeater</th><th class="num">Hears you <Info Text="The SNR at which the repeater received the ping, in dB. Higher is better." /></th><th class="num">You hear it <Info Text="The SNR at which the radio received the answer, in dB." /></th></tr></thead>
+                    <tbody>
+                        @foreach (var a in last.Replies)
+                        {
+                            <tr @key="a.Id"><td>@Who(a.Id)</td><td class="num">@Format.Db(a.HeardUs) dB</td><td class="num">@Format.Db(a.Snr) dB</td></tr>
+                        }
+                    </tbody>
+                </table></div>
+            }
+        }
+    }
+</section>
 
 @if (Runner.Current is { } run)
 {
@@ -27,30 +66,37 @@ else
     var channels = Channels(ready);
     <section class="card">
         <h2>New test <Info Text="Radios take turns, so they face the same conditions. Longer gaps between messages tell you more." /></h2>
-        <p class="sub">Sends numbered messages and shows which repeaters picked them up.</p>
+        <p class="sub">@(_pings ? "Pings at regular intervals and shows how often each repeater answered, and how well it heard." : "Sends numbered messages and shows which repeaters picked them up.")</p>
         @if (ready.Count == 0) { <p class="empty">Connect a radio first, and wait until its channels have been read.</p> }
         else
         {
             <form class="plan" @onsubmit="Start">
                 <span>Send</span>
-                <input type="number" min="1" max="@TestPlan.MaxMessages" aria-label="Messages from each radio" @bind="_count" @bind:event="oninput" />
-                <span>messages from each of</span>
+                <input type="number" min="1" max="@plan.MaxTotal" aria-label="How many from each radio" @bind="_count" @bind:event="oninput" />
+                <select aria-label="What to send" value="@(_pings ? "pings" : "messages")" @onchange="@(e => _pings = (string?)e.Value == "pings")">
+                    <option value="messages">messages</option>
+                    <option value="pings">pings</option>
+                </select>
+                <span>from each of</span>
                 @foreach (var r in ready)
                 {
                     <label @key="r.Name"><input type="checkbox" checked="@(!_without.Contains(r.Name))" @onchange="e => Use(r.Name, e.Value is true)" /> @r.Name</label>
                 }
-                <span>on</span>
-                <select aria-label="Channel" value="@plan.Channel" @onchange="e => _channel = (string?)e.Value">
-                    <option value="">Choose a channel</option>
-                    @foreach (var c in channels) { <option @key="c" value="@c">@c</option> }
-                </select>
+                @if (!_pings)
+                {
+                    <span>on</span>
+                    <select aria-label="Channel" value="@plan.Channel" @onchange="e => _channel = (string?)e.Value">
+                        <option value="">Choose a channel</option>
+                        @foreach (var c in channels) { <option @key="c" value="@c">@c</option> }
+                    </select>
+                }
                 <span>every</span>
-                <input type="number" min="@TestPlan.MinMinutes" max="@TestPlan.MaxMinutes" aria-label="Minutes between messages" @bind="_minutes" @bind:event="oninput" />
+                <input type="number" min="@plan.MinGap" max="@TestPlan.MaxMinutes" aria-label="Minutes between them" @bind="_minutes" @bind:event="oninput" />
                 <span>minutes</span>
                 <button type="submit" class="primary" disabled="@(plan.Problem() is not null)">Start</button>
             </form>
-            <p class="sub">@(plan.Problem() ?? $"{plan.Total} {(plan.Total == 1 ? "message" : "messages")} in all, {(plan.Total == 1 ? "sent right away" : $"finished about {now + plan.Duration:ddd HH:mm}")}.")
-                @if (channels.Count == 0) { <text> These radios share no channel other than Public, which tests can't use.</text> }</p>
+            <p class="sub">@(plan.Problem() ?? $"{plan.Total} {(_pings ? "ping" : "message")}{(plan.Total == 1 ? "" : "s")} in all, {(plan.Total == 1 ? "sent right away" : $"finished about {now + plan.Duration:ddd HH:mm}")}.")
+                @if (channels.Count == 0 && !_pings) { <text> These radios share no channel other than Public, which tests can't use.</text> }</p>
         }
     </section>
 }
@@ -58,10 +104,51 @@ else
 
 @foreach (var r in Runner.Runs.Reverse())
 {
+    var pings = r.Plan.Kind == TestKind.Pings;
     var result = TestResult.Of(r, messages, all.Resolve, now);
     <section class="card" @key="r.Number">
-        <h2>Test @r.Number</h2>
-        <p class="sub">@r.Started.ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture) on @r.Plan.Channel, one message every @r.Plan.Minutes minutes@(Ending(r))</p>
+        <h2>Test @r.Number@(pings ? ": pings" : "")</h2>
+        <p class="sub">@r.Started.ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture)@(pings ? $", one ping every {(r.Plan.Minutes == 1 ? "minute" : $"{r.Plan.Minutes} minutes")}" : $" on {r.Plan.Channel}, one message every {r.Plan.Minutes} minutes")@(Ending(r))</p>
+        @if (pings)
+        {
+            <div class="scroll"><table class="results pings">
+                <thead><tr><th>Radio</th><th>Pings</th><th>Repeater</th><th class="num">Answered</th><th class="num">Hears you <Info Text="The typical SNR at which the repeater received the pings, in dB. Higher is better." /></th><th class="num">You hear it <Info Text="The typical SNR at which the radio received the answers, in dB." /></th></tr></thead>
+                <tbody>
+                    @foreach (var x in PingSummary.Of(r))
+                    {
+                        var mine = r.Shots.Where(s => s.Radio == x.Radio).ToList();
+                        var rows = Math.Max(1, x.Routers.Count);
+                        @for (var i = 0; i < rows; i++)
+                        {
+                            var router = i < x.Routers.Count ? x.Routers[i] : null;
+                            <tr @key="@(x.Radio + i)" class="@(i == 0 ? "first" : null)">
+                                @if (i == 0)
+                                {
+                                    <td rowspan="@rows">@x.Radio<div class="meta">@(x.Counted == 0 ? "nothing yet" : $"{x.Answered} of {x.Counted} answered")</div>@if (x.NotCounted > 0) { <div class="meta">@x.NotCounted not sent or uncertain</div> }</td>
+                                    <td rowspan="@rows">
+                                        <div class="shots" role="img" aria-label="@($"{mine.Count} pings: {x.Answered} answered, {x.Counted - x.Answered} not answered, {x.NotCounted} not counted")">
+                                            @foreach (var s in mine) { <i @key="s.Label" class="@(s.Ping is null ? "void" : s.Ping.Replies.Count > 0 ? "far" : "lost")" data-tip="@($"{s.Label} at {s.Time:HH:mm}\n{Answers(s)}")"></i> }
+                                            @if (r.State == TestState.Running) { for (var n = mine.Count; n < r.Plan.Count; n++) { <i class="due" data-tip="Not sent yet"></i> } }
+                                        </div>
+                                    </td>
+                                }
+                                @if (router is null) { <td colspan="4" class="meta">@(x.Counted == 0 ? "" : "No repeater answered")</td> }
+                                else
+                                {
+                                    <td>@Who(router.Id)</td>
+                                    <td class="num">@router.Answered of @x.Counted</td>
+                                    <td class="num">@Format.Db(router.HeardUs) dB</td>
+                                    <td class="num">@Format.Db(router.Snr) dB</td>
+                                }
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table></div>
+            <p class="legend"><span><i class="far"></i>Answered</span><span><i class="lost"></i>No answer</span><span><i class="void"></i>Not counted</span></p>
+        }
+        else
+        {
         <div class="scroll"><table class="results">
             <thead><tr><th>Radio</th><th>Messages</th><th>Picked up</th><th>Went further <Info Text="Passed on by at least one more repeater after the first. Counts only what your radios heard." /></th><th>First repeaters</th></tr></thead>
             <tbody>
@@ -84,6 +171,7 @@ else
             </tbody>
         </table></div>
         <p class="legend"><span><i class="far"></i>Went further</span><span><i class="near"></i>Picked up only</span><span><i class="lost"></i>No repeats heard</span><span><i class="void"></i>Not counted</span></p>
+        }
         @{
             var during = Period.Of(r, now);
             var heard = Heard(during);
@@ -103,11 +191,11 @@ else
             <p class="sub"><button @onclick="() => Show(during)">Show this period on the Overview</button></p>
         }
         <details class="table">
-            <summary>Every message (@r.Shots.Count)</summary>
+            <summary>Every @(pings ? "ping" : "message") (@r.Shots.Count)</summary>
             <table>
                 @foreach (var s in result.Shots)
                 {
-                    <tr @key="s.Shot.Label"><td class="num">@s.Shot.Time.ToString("HH:mm")</td><td>@s.Shot.Radio</td><td>@s.Shot.Label</td><td>@Outcome(s)</td></tr>
+                    <tr @key="s.Shot.Label"><td class="num">@s.Shot.Time.ToString("HH:mm")</td><td>@s.Shot.Radio</td><td>@s.Shot.Label</td><td>@(pings ? Answers(s.Shot) : Outcome(s))</td></tr>
                 }
             </table>
         </details>
@@ -116,7 +204,28 @@ else
 @code {
     private readonly HashSet<string> _without = [];
     private int? _count = 10, _minutes = 5; // null while the box is empty
-    private string? _channel, _error;
+    private string? _channel, _error, _pinging, _pingError;
+    private bool _pings;
+
+    /// <summary>A repeater's name, or the start of its key if it isn't known.</summary>
+    private string Who(string id) => Feed.Picture.All.NameOf(id) is var name && name != id ? name : id[..Math.Min(6, id.Length)];
+
+    private string Answers(TestShot shot) => shot.Ping switch
+    {
+        null => $"Not counted. {shot.Error}",
+        { Replies.Count: 0 } => "No answer",
+        var ping => string.Join(", ", ping.Replies.Select(a => $"{Who(a.Id)} heard it at {Format.Db(a.HeardUs)} dB")),
+    };
+
+    private async Task PingFrom(string radio)
+    {
+        if (_pinging is not null) return;
+        (_pinging, _pingError) = (radio, null);
+        try { await Hub.PingAsync(radio); }
+        catch (IOException e) { _pingError = e.Message; }
+        _pinging = null;
+        Feed.Refresh();
+    }
 
     private sealed record HeardThen(string Radio, TimeSpan Listened, int Packets, int Routers, double? Share);
 
@@ -148,7 +257,8 @@ else
     private TestPlan Plan(List<RadioPicture> ready)
     {
         var channels = Channels(ready);
-        return new TestPlan(ready.Select(r => r.Name).Where(n => !_without.Contains(n)).ToList(), _channel is { } channel && channels.Contains(channel) ? channel : "", _count ?? 0, _minutes ?? 0);
+        return new TestPlan(ready.Select(r => r.Name).Where(n => !_without.Contains(n)).ToList(), !_pings && _channel is { } channel && channels.Contains(channel) ? channel : "", _count ?? 0, _minutes ?? 0,
+            _pings ? TestKind.Pings : TestKind.Messages);
     }
 
     private void Start()

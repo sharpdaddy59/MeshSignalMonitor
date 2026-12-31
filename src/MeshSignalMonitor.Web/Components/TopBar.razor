@@ -7,7 +7,7 @@
 <header class="bar">
     <a class="brand" href="">
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1" y="10" width="3" height="5" rx="1" /><rect x="6.5" y="6" width="3" height="9" rx="1" /><rect x="12" y="1" width="3" height="14" rx="1" /></svg>
-        Mesh Signal Monitor
+        MeshCore Signal Monitor
     </a>
     <nav aria-label="Pages">
         <a href="" aria-current="@Current(path.Length == 0 || path.StartsWith("router/", StringComparison.Ordinal))">Overview</a>
@@ -21,9 +21,9 @@
             <span @key="r.Name" class="chip" data-tip="@LinkMark.Describe(r)"><LinkMark Radio="r" Compact /></span>
         }
         @if (wanted.Count == 0) { <a class="chip" href="radios">No radio connected</a> }
-        <span class="version" data-tip="The version of Mesh Signal Monitor that is running">@AppVersion.Text</span>
+        <span class="version" data-tip="The version of MeshCore Signal Monitor that is running">@AppVersion.Text</span>
         @* Only shown in the program's own window, which listens for it. See app.js. *@
-        <button type="button" class="exit" data-app="exit" data-tip="Stop recording and close Mesh Signal Monitor">Exit</button>
+        <button type="button" class="exit" data-app="exit" data-tip="Stop recording and close MeshCore Signal Monitor">Exit</button>
     </div>
 </header>
 @code {

@@ -53,6 +53,27 @@ public sealed class RadioMonitor(string device, Recorder recorder, TimeSpan save
         finally { _sending.Release(); }
     }
 
+    /// <summary>Asks the repeaters within direct reach how well they hear this radio. Throws an IOException with the reason if that failed.</summary>
+    public async Task<Ping> PingAsync()
+    {
+        await _sending.WaitAsync();
+        try
+        {
+            var send = _link?.SendPing ?? throw new IOException($"{device} isn't ready to ping.");
+            var time = DateTimeOffset.Now;
+            IReadOnlyList<PingReply> replies;
+            try { replies = await send(Ping.Listen); }
+            catch (Exception e) when (e is not IOException)
+            {
+                throw new IOException("The connection was lost during the ping.", e);
+            }
+            var ping = new Ping(time, device, replies);
+            recorder.RecordPing(ping);
+            return ping;
+        }
+        finally { _sending.Release(); }
+    }
+
     public async Task RunAsync(CancellationToken stop)
     {
         using var awake = new KeepAwake();

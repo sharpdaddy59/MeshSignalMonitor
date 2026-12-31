@@ -32,6 +32,9 @@ public sealed record Snapshot(
     /// <summary>Messages sent from here, whether or not a copy of them was ever heard.</summary>
     public IReadOnlyList<SentMessage> Sent { get; init; } = [];
 
+    /// <summary>Pings sent from here, oldest first.</summary>
+    public IReadOnlyList<Ping> Pings { get; init; } = [];
+
     /// <summary>Only what was recorded from one time up to another. A message belongs where its first copy was heard.</summary>
     public Snapshot Within(DateTimeOffset from, DateTimeOffset to) => this with
     {
@@ -40,5 +43,6 @@ public sealed record Snapshot(
         Listening = Listening.Where(l => l.End > from && l.Start < to)
             .Select(l => new Listening(l.Start > from ? l.Start : from, l.End < to ? l.End : to)).ToList(),
         Sent = Sent.Where(s => s.Time >= from && s.Time < to).ToList(),
+        Pings = Pings.Where(p => p.Time >= from && p.Time < to).ToList(),
     };
 }

@@ -14,6 +14,9 @@ public sealed record RadioLink(string Sender, int? IdBytes, Func<byte, DateTimeO
     /// <summary>Where the radio says it is, if it has been told.</summary>
     public Position? Position { get; init; }
 
+    /// <summary>One call at a time, and not while <see cref="Transmit"/> runs. Pings, then listens for answers that long.</summary>
+    public Func<TimeSpan, Task<IReadOnlyList<PingReply>>>? SendPing { get; init; }
+
     private const int MaxText = 160; // the firmware cuts off "sender: text" beyond this many bytes
 
     public int MaxBytes => MaxText - Encoding.UTF8.GetByteCount(Sender) - 2;

@@ -14,7 +14,7 @@ namespace MeshSignalMonitor.Web;
 /// </summary>
 internal sealed class Shell : ApplicationContext
 {
-    public const string Title = "Mesh Signal Monitor";
+    public const string Title = "MeshCore Signal Monitor";
 
     /// <param name="TestRunning">Whether exiting now would cut a test short.</param>
     /// <param name="SessionEnding">Stops recording at once, when Windows is shutting down.</param>
@@ -124,7 +124,7 @@ internal sealed class Shell : ApplicationContext
         {
             Caption = Title,
             Heading = "Keep recording in the background?",
-            Text = "Recording only goes on while Mesh Signal Monitor is running. It can stay in the notification area, " +
+            Text = "Recording only goes on while MeshCore Signal Monitor is running. It can stay in the notification area, " +
                    "by the clock. Select its icon there to open this window again, or right-click it to exit.",
             Icon = TaskDialogIcon.Information,
             Buttons = { keep, exit, TaskDialogButton.Cancel },

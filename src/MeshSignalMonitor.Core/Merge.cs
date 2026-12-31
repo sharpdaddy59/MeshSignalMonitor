@@ -53,6 +53,7 @@ public static class Merge
             radios.SelectMany(s => s.Channels).Distinct().ToList())
         {
             Sent = radios.SelectMany(s => s.Sent).ToList(),
+            Pings = radios.SelectMany(s => s.Pings).OrderBy(p => p.Time).ToList(),
         };
     }
 

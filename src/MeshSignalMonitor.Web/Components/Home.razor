@@ -26,7 +26,7 @@
 </div>
 @if (Runner.Current is { } test)
 {
-    <p class="notice">Test @test.Number is running: @test.Shots.Count of @test.Plan.Total messages sent. <a href="tests">Open</a></p>
+    <p class="notice">Test @test.Number is running: @test.Shots.Count of @test.Plan.Total sent. <a href="tests">Open</a></p>
 }
 @foreach (var notice in Silences())
 {

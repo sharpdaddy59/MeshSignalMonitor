@@ -2,11 +2,21 @@ using System.Text.Json;
 
 namespace MeshSignalMonitor;
 
-/// <summary>Messages to send at regular intervals, by several radios in turn so that they face the same conditions.</summary>
-public sealed record TestPlan(IReadOnlyList<string> Radios, string Channel, int Count, int Minutes)
+public enum TestKind { Messages, Pings }
+
+/// <summary>Messages or pings to send at regular intervals, by several radios in turn so that they face the same conditions.</summary>
+/// <param name="Channel">Not used for pings.</param>
+public sealed record TestPlan(IReadOnlyList<string> Radios, string Channel, int Count, int Minutes, TestKind Kind = TestKind.Messages)
 {
     // Every message is repeated all over the area, so a test must leave room for everyone else.
     public const int MaxMessages = 30, MinMinutes = 2, MaxMinutes = 240;
+
+    // A ping goes no further than the nearest repeaters, but each of those answers only 4 a 2 minutes, from anyone.
+    public const int MaxPings = 60, MinPingMinutes = 1;
+
+    public int MaxTotal => Kind == TestKind.Pings ? MaxPings : MaxMessages;
+    public int MinGap => Kind == TestKind.Pings ? MinPingMinutes : MinMinutes;
+    private string Things => Kind == TestKind.Pings ? "pings" : "messages";
 
     public int Total => Count * Radios.Count;
     public TimeSpan Duration => TimeSpan.FromMinutes((double)(Total - 1) * Minutes);
@@ -17,17 +27,18 @@ public sealed record TestPlan(IReadOnlyList<string> Radios, string Channel, int 
     public string? Problem() => this switch
     {
         { Radios.Count: 0 } => "Choose at least one radio.",
-        { Channel.Length: 0 } => "Choose a channel.",
-        _ when !Allows(Channel) => "Tests can't use the Public channel.",
-        { Count: < 1 } => "Send at least one message.",
-        _ when (long)Count * Radios.Count > MaxMessages => $"A test can send at most {MaxMessages} messages in all.",
-        { Minutes: < MinMinutes or > MaxMinutes } => $"Leave {MinMinutes} to {MaxMinutes} minutes between messages.",
+        { Kind: TestKind.Messages, Channel.Length: 0 } => "Choose a channel.",
+        { Kind: TestKind.Messages } when !Allows(Channel) => "Tests can't use the Public channel.",
+        { Count: < 1 } => $"Send at least one {Things[..^1]}.",
+        _ when (long)Count * Radios.Count > MaxTotal => $"A test can send at most {MaxTotal} {Things} in all.",
+        _ when Minutes < MinGap || Minutes > MaxMinutes => $"Leave {MinGap} to {MaxMinutes} minutes between {Things}.",
         _ => null,
     };
 }
 
 /// <param name="Sent">The message as sent, or null if it wasn't, or if that is uncertain.</param>
-public sealed record TestShot(DateTimeOffset Time, string Radio, string Label, SentMessage? Sent, string? Error);
+/// <param name="Ping">In a ping test, the ping and its answers, or null if it wasn't sent, or if that is uncertain.</param>
+public sealed record TestShot(DateTimeOffset Time, string Radio, string Label, SentMessage? Sent, string? Error, Ping? Ping = null);
 
 public enum TestState { Running, Finished, Stopped, Interrupted }
 
@@ -42,6 +53,8 @@ public sealed class TestRunner : IAsyncDisposable
     private readonly Func<string, string, bool> _canSend;
     private readonly Func<string, string, string, Task<SentMessage>> _send;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+    private readonly Func<string, bool> _canPing;
+    private readonly Func<string, Task<Ping>> _ping;
     private volatile IReadOnlyList<TestRun> _runs;
     private CancellationTokenSource? _stop;
     private Task _running = Task.CompletedTask;
@@ -55,12 +68,14 @@ public sealed class TestRunner : IAsyncDisposable
     public DateTimeOffset NextAt { get; private set; }
 
     public TestRunner(RadioHub hub, string dataFolder)
-        : this(Path.Combine(dataFolder, "tests.json"), hub.CanSend, hub.SendAsync, Task.Delay) { }
+        : this(Path.Combine(dataFolder, "tests.json"), hub.CanSend, hub.SendAsync, Task.Delay, hub.CanPing, hub.PingAsync) { }
 
     public TestRunner(string path, Func<string, string, bool> canSend, Func<string, string, string, Task<SentMessage>> send,
-        Func<TimeSpan, CancellationToken, Task> delay)
+        Func<TimeSpan, CancellationToken, Task> delay, Func<string, bool>? canPing = null, Func<string, Task<Ping>>? ping = null)
     {
         (_path, _canSend, _send, _delay) = (path, canSend, send, delay);
+        _canPing = canPing ?? (_ => false);
+        _ping = ping ?? (_ => throw new IOException("Pings aren't available."));
         var runs = File.Exists(path) ? JsonSerializer.Deserialize<List<TestRun>>(File.ReadAllText(path)) ?? [] : [];
         _runs = runs.Select(r => r.State == TestState.Running ? r with { State = TestState.Interrupted } : r).ToList();
     }
@@ -73,7 +88,11 @@ public sealed class TestRunner : IAsyncDisposable
             plan = plan with { Radios = plan.Radios.Distinct().ToList() };
             if (plan.Problem() is { } problem) return problem;
             if (Current is not null || !_running.IsCompleted) return "Another test is still running.";
-            if (plan.Radios.FirstOrDefault(r => !_canSend(r, plan.Channel)) is { } radio)
+            if (plan.Kind == TestKind.Pings)
+            {
+                if (plan.Radios.FirstOrDefault(r => !_canPing(r)) is { } notReady) return $"{notReady} isn't ready.";
+            }
+            else if (plan.Radios.FirstOrDefault(r => !_canSend(r, plan.Channel)) is { } radio)
                 return $"{radio} isn't ready, or doesn't have the channel {plan.Channel}.";
 
             var run = new TestRun(_runs.Count == 0 ? 1 : _runs[^1].Number + 1, DateTimeOffset.Now, plan, TestState.Running, []);
@@ -110,7 +129,12 @@ public sealed class TestRunner : IAsyncDisposable
             var label = $"T{number} {(char)('A' + turn)}{i / plan.Radios.Count + 1}/{plan.Count}";
             var time = DateTimeOffset.Now;
             TestShot shot;
-            try { shot = new TestShot(time, radio, label, await _send(radio, plan.Channel, label), null); }
+            try
+            {
+                shot = plan.Kind == TestKind.Pings
+                    ? new TestShot(time, radio, label, null, null, await _ping(radio))
+                    : new TestShot(time, radio, label, await _send(radio, plan.Channel, label), null);
+            }
             catch (Exception e) { shot = new TestShot(time, radio, label, null, e.Message); }
 
             // Counted from this message, so that nothing is sent in a burst after the PC has been asleep.
