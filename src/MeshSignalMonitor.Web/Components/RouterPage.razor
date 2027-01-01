@@ -38,9 +38,9 @@ else
             }
         </section>
     }
-    <div class="cols even">
-        <section class="card">
-            <h2>Busiest hours</h2>
+    <div class="cols even top">
+        <details class="card fold" data-keep="hours" data-open="0">
+            <summary><h2>Busiest hours</h2></summary>
             <p class="sub">Packets per hour of listening, by time of day, over everything recorded.</p>
             @{
                 var listened = View.ListeningByHour();
@@ -62,9 +62,9 @@ else
                 @foreach (var h in new[] { 0, 6, 12, 18 }) { <span class="tick start" style="left:@Format.Pct(h / 24.0)">@($"{h:00}:00")</span> }
             </div>
             <p class="sub"><i class="key off"></i> Not listened yet</p>
-        </section>
-        <section class="card">
-            <h2>Where its packets come from</h2>
+        </details>
+        <details class="card fold" data-keep="feeders" data-open="0">
+            <summary><h2>Where its packets come from</h2></summary>
             <p class="sub">The hop just before this router, over everything recorded.</p>
             @{
                 var feeders = View.Feeders(router);
@@ -78,7 +78,7 @@ else
                 }
             </table>
             @if (feeders.Count > 10) { <p class="sub">and @(feeders.Count - 10) others</p> }
-        </section>
+        </details>
     </div>
     @if (router.ShortIdPackets > 0)
     {

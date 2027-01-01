@@ -50,6 +50,7 @@
     }
 </section>
 @if (_error is not null) { <p class="notice" role="alert">@_error</p> }
+@if (Available.Count > 0) { <Places /> }
 @code {
     private static readonly TimeSpan ScanTime = TimeSpan.FromSeconds(8);
     private readonly HashSet<string> _busy = [];

@@ -61,6 +61,15 @@ document.addEventListener('toggle', e => {
 new MutationObserver(keep).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-open', 'data-keep'] });
 keep();
 
+// The button in the masthead goes round: as Windows is set, light, dark. The choice is kept for next time.
+document.addEventListener('click', e => {
+    if (!e.target.closest?.('.theme')) return;
+    const root = document.documentElement;
+    const next = { undefined: 'light', light: 'dark' }[root.dataset.theme];
+    if (next) { root.dataset.theme = next; localStorage.setItem('theme', next); }
+    else { delete root.dataset.theme; localStorage.removeItem('theme'); }
+});
+
 // The tab title follows the page heading.
 const app = document.title;
 new MutationObserver(() => {

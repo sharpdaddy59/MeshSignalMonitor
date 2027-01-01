@@ -8,10 +8,13 @@
     <link rel="icon" href="data:," />
     @* Not a HeadOutlet: browser add-ons that touch the title would break the live connection. See app.js. *@
     <title>MeshCore Signal Monitor</title>
+    @* Before anything is drawn, so a chosen light or dark never flashes the other. *@
+    <script>{ const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; }</script>
 </head>
 <body>
     @* No prerendering, so buttons never show before they work. *@
     <Routes @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+    <footer class="foot"><span data-tip="The version that is running">MeshCore Signal Monitor @AppVersion.Text</span></footer>
     <div id="blazor-error-ui" role="alert">The page stopped updating. <a href="">Reload</a></div>
     <div id="tip" role="tooltip" hidden></div>
     <script src="@Assets["_framework/blazor.web.js"]"></script>

@@ -1,0 +1,44 @@
+@inherits LivePage
+@inject RadioHub Hub
+@* Where each radio is, which the Map page measures from. *@
+@{ var set = Available.Count(r => r.Place is not null); }
+<details class="card fold" data-keep="places" data-open="@(set < Available.Count ? "1" : "0")">
+    <summary><h2>Where my radios are <Info Text="Kept only on this PC, in radios.json in the data folder. A radio that knows its own position fills this in by itself. The Map page measures distances and directions from here." /></h2><span class="meta">@(set == Available.Count ? "Set" : set == 0 ? "Not set yet" : $"Set for {set} of {Available.Count}")</span></summary>
+    <p class="sub">Latitude and longitude in degrees, as a map app shows them when you press and hold on a spot. For example: 12.3456, -98.7654</p>
+    <table class="radios places">
+        @foreach (var r in Available)
+        {
+            var own = r.Sending?.Position;
+            <tr @key="r.Name">
+                <td>@r.Name</td>
+                <td>
+                    <form class="plan" @onsubmit="() => Save(r)">
+                        <input type="text" aria-label="@($"Latitude and longitude of {r.Name}")" placeholder="Latitude, longitude" value="@Typed(r)" @oninput="e => _typed[r.Name] = e.Value as string ?? string.Empty" />
+                        <button type="submit" class="primary" disabled="@(Position.TryParse(Typed(r)) is not { } typed || typed == r.Place)">Save</button>
+                        @if (own is not null && own != r.Place) { <button type="button" @onclick="() => Set(r, own)">Use what the radio says: @own</button> }
+                        @if (r.Place is not null) { <button type="button" @onclick="() => Set(r, null)">Forget</button> }
+                        else if (Available.FirstOrDefault(o => o.Place is not null) is { } other) { <button type="button" @onclick="() => Set(r, other.Place)">Same place as @other.Name</button> }
+                    </form>
+                    @if (Typed(r).Trim().Length > 0 && Position.TryParse(Typed(r)) is null) { <span class="meta">Two numbers are needed: latitude from −90 to 90, then longitude from −180 to 180.</span> }
+                </td>
+            </tr>
+        }
+    </table>
+</details>
+@code {
+    private readonly Dictionary<string, string> _typed = [];
+
+    private string Typed(RadioPicture r) => _typed.GetValueOrDefault(r.Name) ?? r.Place?.ToString() ?? "";
+
+    private void Save(RadioPicture r)
+    {
+        if (Position.TryParse(Typed(r)) is { } position) Set(r, position);
+    }
+
+    private void Set(RadioPicture r, Position? position)
+    {
+        Hub.SetPosition(r.Name, position);
+        _typed.Remove(r.Name);
+        Feed.Refresh();
+    }
+}

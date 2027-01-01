@@ -1,6 +1,5 @@
 @page "/map"
 @inherits LivePage
-@inject RadioHub Hub
 @inject NavigationManager Nav
 @{
     var scope = Scope;
@@ -20,7 +19,8 @@ else
 {
     <section class="card start">
         <h2>Where is @(Radios.Count == 1 ? Radios[0].Name : "your radio")?</h2>
-        <p>The map shows the routers around your radio by distance and direction, so it needs to know where the radio is. Enter its position below.</p>
+        <p>The map shows the routers around your radio by distance and direction, so it needs to know where the radio is.</p>
+        <div class="choices"><a class="button primary" href="radios">Enter its position</a></div>
     </section>
 }
 else
@@ -143,33 +143,9 @@ else
         </section>
     </div>
 }
-<section class="card">
-    <h2>Where my radios are <Info Text="Kept only on this PC, in radios.json in the data folder. A radio that knows its own position fills this in by itself. Bear in mind that a picture of this page shows roughly where you are." /></h2>
-    <p class="sub">Latitude and longitude in degrees, as a map app shows them when you press and hold on a spot. For example: 12.3456, -98.7654</p>
-    <table class="radios places">
-        @foreach (var r in Available)
-        {
-            var own = r.Sending?.Position;
-            <tr @key="r.Name">
-                <td>@r.Name</td>
-                <td>
-                    <form class="plan" @onsubmit="() => Save(r)">
-                        <input type="text" aria-label="@($"Latitude and longitude of {r.Name}")" placeholder="Latitude, longitude" value="@Typed(r)" @oninput="e => _typed[r.Name] = e.Value as string ?? string.Empty" />
-                        <button type="submit" class="primary" disabled="@(Position.TryParse(Typed(r)) is not { } typed || typed == r.Place)">Save</button>
-                        @if (own is not null && own != r.Place) { <button type="button" @onclick="() => Set(r, own)">Use what the radio says: @own</button> }
-                        @if (r.Place is not null) { <button type="button" @onclick="() => Set(r, null)">Forget</button> }
-                        else if (Available.FirstOrDefault(o => o.Place is not null) is { } other) { <button type="button" @onclick="() => Set(r, other.Place)">Same place as @other.Name</button> }
-                    </form>
-                    @if (Typed(r).Trim().Length > 0 && Position.TryParse(Typed(r)) is null) { <span class="meta">Two numbers are needed: latitude from −90 to 90, then longitude from −180 to 180.</span> }
-                </td>
-            </tr>
-        }
-    </table>
-</section>
 }
 @code {
     private const double MilesPerKm = 0.621371;
-    private readonly Dictionary<string, string> _typed = [];
     private int _zoom;
 
     private static string Pressed(bool on) => on ? "true" : "false";
@@ -177,20 +153,6 @@ else
     private double Shown(double km) => Selection.Miles ? km * MilesPerKm : km;
 
     private string Distance(double km) => Shown(km).ToString(Shown(km) < 10 ? "0.0" : "N0", CultureInfo.CurrentCulture);
-
-    private string Typed(RadioPicture r) => _typed.GetValueOrDefault(r.Name) ?? r.Place?.ToString() ?? "";
-
-    private void Save(RadioPicture r)
-    {
-        if (Position.TryParse(Typed(r)) is { } position) Set(r, position);
-    }
-
-    private void Set(RadioPicture r, Position? position)
-    {
-        Hub.SetPosition(r.Name, position);
-        _typed.Remove(r.Name);
-        Feed.Refresh();
-    }
 
     private void Open(RadarPoint p)
     {

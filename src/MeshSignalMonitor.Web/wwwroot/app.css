@@ -1,19 +1,27 @@
 :root {
     color-scheme: light;
-    --page: #f9f9f9; --surface: #fff; --ink: #191919; --ink2: #666; --grid: #e7e7e7; --axis: #c2c2c2;
+    --page: #f4f6f9; --band: #164a8c; --strip: #e6ebf2; --surface: #fff; --ink: #191919; --ink2: #666; --grid: #e7e7e7; --axis: #c2c2c2;
     --border: rgba(11,11,11,.1); --off: #efefef;
     --k0: #257de0; --k1: #f47230; --k2: #00b894; --k3: #f2a600; --k4: #ee7fac;
     --good: #0aac23; --warn: #fbb315; --critical: #dc3c3d;
-    --accent: #1b68c4; --on-accent: #fff;
+    --accent: #1b68c4; --on-accent: #fff; --shade: .12;
 }
+/* Dark follows Windows unless the reader chose light or dark with the button in the masthead, which sets data-theme. Keep the two lists the same. */
 @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme=light]) {
         color-scheme: dark;
-        --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #303030; --axis: #474747;
+        --page: #0b0b0b; --band: #123a6e; --strip: #14181e; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #303030; --axis: #474747;
         --border: rgba(255,255,255,.1); --off: #262626;
         --k0: #338ced; --k1: #e76624; --k2: #00a888; --k3: #d28e05; --k4: #e24d8b;
-        --accent: #4a9bf2; --on-accent: #0b0b0b;
+        --accent: #4a9bf2; --on-accent: #0b0b0b; --shade: .26;
     }
+}
+:root[data-theme=dark] {
+    color-scheme: dark;
+    --page: #0b0b0b; --band: #123a6e; --strip: #14181e; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --border: rgba(255,255,255,.1); --off: #262626;
+    --k0: #338ced; --k1: #e76624; --k2: #00a888; --k3: #d28e05; --k4: #e24d8b;
+    --accent: #4a9bf2; --on-accent: #0b0b0b; --shade: .26;
 }
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 1500px; padding: 0 20px 40px; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
@@ -35,12 +43,8 @@ h1 { font-size: 20px; margin: 0 0 4px; overflow-wrap: anywhere; } h2 { font-size
 .hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; border-bottom: 1px solid var(--grid); margin-bottom: 16px; }
 .brand { display: flex; align-items: center; gap: 8px; padding: 12px 0; font-size: 16px; font-weight: 650; text-decoration: none; white-space: nowrap; }
 .brand svg { fill: var(--accent); }
-.bar nav { display: flex; align-self: stretch; gap: 4px; }
-.bar nav a { display: flex; align-items: center; padding: 0 10px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--ink2); font-weight: 500; text-decoration: none; }
-.bar nav a:hover { color: var(--ink); } .bar nav a[aria-current] { color: var(--ink); border-color: var(--accent); }
 .links { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; padding: 8px 0; }
 .chip { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 2px 12px 2px 8px; font-size: 13px; text-decoration: none; }
 a.chip { padding-left: 12px; } a.chip:hover { border-color: var(--ink2); }
@@ -90,7 +94,7 @@ a.button { text-decoration: none; }
 .chart { position: relative; height: 220px; margin: 10px 0 28px 34px; }
 .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .line { fill: none; stroke: var(--k0); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
-.band { fill: var(--k0); opacity: .12; }
+.band { fill: var(--k0); opacity: var(--shade); }
 .dot { position: absolute; width: 8px; height: 8px; margin: 0 0 -4px -4px; border-radius: 50%; background: var(--k0); box-shadow: 0 0 0 2px var(--surface); }
 .grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--grid); }
 .grid:first-child { border-color: var(--axis); }
@@ -152,8 +156,6 @@ p.legend { margin: 10px 0 0; } p.legend span { display: inline-flex; align-items
 .compact .row { flex-wrap: wrap; gap: 6px 16px; } .compact h2 { margin: 0; } .compact .sub { margin-top: 10px; }
 .compact h2, .glance span:not(.meta) { white-space: nowrap; } .glance { flex: 1 1 260px; margin: 0; display: flex; flex-wrap: wrap; gap: 2px 18px; align-items: baseline; } .glance b { margin-left: 4px; font-variant-numeric: tabular-nums; }
 .info { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-left: 4px; border: 1px solid var(--ink2); border-radius: 50%; color: var(--ink2); font: 600 11px/1 Georgia, serif; font-style: italic; vertical-align: 2px; cursor: help; } .info:hover, .info:focus-visible { color: var(--ink); border-color: var(--ink); }
-.version { align-self: center; margin-left: 6px; color: var(--ink2); font-size: 12px; font-variant-numeric: tabular-nums; }
-.exit { display: none; align-self: center; margin-left: 6px; } .in-app .exit { display: inline-block; }
 h3 { font-size: 14px; margin: 18px 0 6px; }
 .choices select { font-size: 13px; padding: 3px 8px; color: var(--ink2); border-color: var(--border); max-width: 380px; } .choices select.on { color: var(--ink); border-color: var(--ink2); font-weight: 600; }
 .markers { flex: 1 0 100%; min-width: 0; max-width: 100%; overflow-x: auto; margin-top: 6px; } .markers .plan { margin-top: 10px; } .markers .note { flex: 1 1 280px; } .markers table { width: auto; } .markers td { padding: 4px 24px 4px 0; } .markers .when { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -177,4 +179,36 @@ p.maplegend i.stroke { width: 18px; height: 3px; border-radius: 2px; background:
 .fold > summary::after { content: ""; position: absolute; right: 6px; top: 6px; width: 7px; height: 7px; border: solid var(--ink2); border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .6; transition: transform .15s; }
 .fold[open] > summary::after { transform: rotate(-135deg); top: 10px; } .fold > summary:hover::after { opacity: 1; } .fold[open] > summary { margin-bottom: 4px; } .fold > summary .meta { overflow-wrap: anywhere; }
 .brief .message:last-child { border-bottom: 0; } .brief { margin-top: 6px; }
-.chat.page .messages { flex: none; height: calc(100vh - 330px); min-height: 280px; }
+.chat.page .messages { flex: none; height: calc(100vh - 530px); min-height: 180px; }
+.tiles { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } .cols.top { align-items: start; }
+.tiles button.versus { border-color: var(--border); cursor: pointer; } .tiles button.versus:hover { background: color-mix(in srgb, var(--ink) 4%, var(--surface)); } .tiles button.versus[aria-expanded=true] { border-color: var(--ink2); }
+.tiles .shares { display: flex; flex-wrap: wrap; gap: 0 18px; color: var(--ink); font-size: 14px; line-height: 34px; } .tiles .shares span { display: inline; color: inherit; font-size: inherit; white-space: nowrap; } .tiles .shares b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.choices select:not(.on) { max-width: 170px; }
+
+/* The top of every page: a masthead for what this is and what it is connected to, then the pages as tabs. Both run the full width of the window. */
+.bar { margin-bottom: 0; } .bar + h1 { margin-top: 16px; }
+.masthead { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; background: var(--band); color: #fff; box-shadow: 0 0 0 100vmax var(--band); clip-path: inset(0 -100vmax); }
+.masthead .brand svg { fill: #9cc7ff; } .masthead :focus-visible { outline-color: #fff; }
+.masthead .chip { background: rgba(255,255,255,.14); border-color: transparent; color: #fff; } .masthead a.chip:hover { border-color: rgba(255,255,255,.6); }
+.masthead .health, .masthead .mark { color: #fff; } .masthead .normal .mark { color: #4be36a; } .masthead .fading .mark { color: var(--warn); } .masthead .learning .mark { opacity: .7; }
+.exit { display: none; align-items: center; gap: 6px; margin-left: 6px; padding: 3px 12px 3px 9px; color: #fff; border-color: rgba(255,255,255,.55); font-weight: 600; } .in-app .exit { display: inline-flex; }
+.exit:hover { color: #fff; background: var(--critical); border-color: var(--critical); }
+.tabs { position: relative; display: flex; flex-wrap: wrap; gap: 2px; padding-top: 8px; background: var(--strip); box-shadow: 0 0 0 100vmax var(--strip); clip-path: inset(0 -100vmax); }
+.tabs::after { content: ""; position: absolute; left: -100vmax; right: -100vmax; bottom: 0; border-bottom: 1px solid var(--grid); }
+.tabs a { position: relative; padding: 7px 16px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; color: var(--ink2); font-weight: 500; text-decoration: none; }
+.tabs a:hover { color: var(--ink); background: color-mix(in srgb, var(--page) 55%, transparent); }
+.tabs a[aria-current] { z-index: 1; background: var(--page); color: var(--accent); font-weight: 650; border-color: var(--grid); box-shadow: inset 0 3px 0 var(--accent); }
+.foot { margin-top: 18px; color: var(--ink2); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+/* What the page shows: which radio, over which time. */
+.pick { justify-content: flex-start; gap: 8px 26px; margin-top: 16px; padding: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.pick .choices { margin: 0; align-items: center; } .pick .label { margin-right: 6px; color: var(--ink2); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.pick .markers { margin-top: 2px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--grid); border-radius: 0; }
+.choices button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); } .choices select.on { color: var(--accent); border-color: var(--accent); }
+.routers a { color: var(--accent); }
+/* Sending has its own panel, which stays in view at the bottom of the window. */
+.send { position: sticky; bottom: 10px; z-index: 2; margin-top: 6px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--surface)); border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)); box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+.send h3 { margin: 0 0 8px; color: var(--accent); } .send .fields { color: var(--ink); } .send .line2 { margin: 10px 0 4px; } .send input { padding: 10px 12px; font-size: 15px; border-color: color-mix(in srgb, var(--accent) 45%, var(--axis)); } .send .primary { padding: 5px 22px; font-size: 14px; }
+/* The radio, the period and the markers are three things, so they stand apart. */
+.pick > .choices + .choices { flex: 1; padding-left: 26px; border-left: 1px solid var(--axis); } .pick > .choices > button:last-child { margin-left: auto; }
+.theme { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; padding: 3px 11px 3px 8px; color: #fff; border-color: rgba(255,255,255,.35); } .theme:hover { color: #fff; border-color: rgba(255,255,255,.8); }
+.theme .light, .theme .dark, [data-theme] .theme .auto { display: none; } [data-theme=light] .theme .light, [data-theme=dark] .theme .dark { display: inline; }

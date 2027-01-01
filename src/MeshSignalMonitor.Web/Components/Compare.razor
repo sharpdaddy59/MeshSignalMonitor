@@ -1,21 +1,27 @@
 @inject Selection Selection
-<section class="card compact">
-    <div class="row">
-        <h2>Radio comparison</h2>
+@if (Tile)
+{
+    <button class="versus" aria-expanded="@(Open ? "true" : "false")" @onclick="Toggle">
+        <span>Radio comparison</span>
         @if (Data.Transmissions > 0)
         {
-            <p class="glance">
+            <span class="shares">
                 @foreach (var r in Data.Radios)
                 {
-                    <span @key="r.Radio">@r.Radio <b>@Share(r.Transmissions, Data.Transmissions)</b></span>
+                    <span @key="r.Radio"><b>@Share(r.Transmissions, Data.Transmissions)</b> @r.Radio</span>
                 }
-                <span class="meta">of transmissions heard, @Period</span>
-            </p>
-            <button aria-expanded="@(Open ? "true" : "false")" @onclick="() => Selection.CompareOpen = !Open">@(Open ? "Hide details" : "Details")</button>
+            </span>
+            <small>of transmissions heard · @(Open ? "hide details" : "details")</small>
         }
-        else { <p class="glance meta">Nothing heard while these radios were all listening, @Period.</p> }
-    </div>
-    @if (Open && Data.Transmissions > 0)
+        else { <strong>None</strong><small>nothing heard while all were listening</small> }
+    </button>
+}
+else
+{
+<section class="card">
+    <h2>Radio comparison <span class="meta">· @Period</span></h2>
+    @if (Data.Transmissions == 0) { <p class="empty">Nothing heard while these radios were all listening, @Period.</p> }
+    else
     {
         <p class="sub">Counts only the @Format.Length(Data.Together) when these radios were all listening, @Period.</p>
         <div class="scroll"><table class="compare">
@@ -35,13 +41,26 @@
         </table></div>
     }
 </section>
+}
 @code {
     [Parameter, EditorRequired] public Comparison Data { get; set; } = null!;
+
+    /// <summary>The figures as a tile that opens the table, or else the table.</summary>
+    [Parameter] public bool Tile { get; set; }
 
     /// <summary>The period compared, in a few words.</summary>
     [Parameter, EditorRequired] public string Period { get; set; } = "";
 
     private bool Open => Selection.CompareOpen;
+
+    /// <summary>Raised when the tile opens or closes the table, which the page draws.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private Task Toggle()
+    {
+        Selection.CompareOpen = !Open;
+        return Changed.InvokeAsync();
+    }
 
     private static string Share(int part, int whole) => ((double)part / whole).ToString("0%", CultureInfo.InvariantCulture);
 

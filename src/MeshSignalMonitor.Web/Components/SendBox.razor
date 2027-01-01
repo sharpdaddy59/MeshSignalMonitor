@@ -13,6 +13,7 @@ else
 {
     var left = from.Sending!.BytesLeft(_text);
     <form class="send" @onsubmit="Send">
+        <h3>Send a message</h3>
         <div class="fields">
             <label>From
                 <select value="@from.Name" disabled="@_sending" @onchange="e => _from = (string?)e.Value">
@@ -31,9 +32,9 @@ else
             }
         </div>
         <div class="line2">
-            <input aria-label="Message" placeholder="@(to is null ? "Choose a channel first" : $"Message to {to}")" autocomplete="off" disabled="@_sending"
+            <input aria-label="Message" placeholder="@(to is null ? "Choose a channel first" : $"Type a message to {to}")" autocomplete="off" disabled="@_sending"
                    @bind="_text" @bind:event="oninput" />
-            <button type="submit" class="primary" disabled="@(_sending || to is null || left < 0 || RadioLink.Tidy(_text).Length == 0)">@(_sending ? "Sending…" : "Send")</button>
+            <button type="submit" class="primary" disabled="@(_sending || to is null || left < 0)">@(_sending ? "Sending…" : "Send")</button>
         </div>
         <span class="@(left < 0 ? "meta over" : "meta")">@(left < 0 ? $"{-left} too long" : $"{left} left")</span>
     </form>

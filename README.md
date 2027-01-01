@@ -63,6 +63,10 @@ and use `dashboard.cmd` and `run.cmd`, which keep their records in `data` beside
 The first time, it opens the **Radios** page: scan, then connect yours. While no radio is connected, the Overview
 says so and offers to connect the ones it knows.
 
+The blue bar at the top shows which radios are connected. Its **Auto** button switches between light and
+dark colours, or follows how Windows is set. The pages are the tabs below it, and the version is at the
+bottom of each page.
+
 `--device`, `--data` and `--port` are also accepted, and `--no-browser` together with `--no-window`.
 
 ### The window and its icon
@@ -87,7 +91,7 @@ The **Radios** page scans for MeshCore radios and connects or disconnects them. 
 are connected again at the next start.
 
 With two or more, the main page shows each router's signal at every radio, and compares the radios over
-the time they were all listening. The comparison is one line until you select **Details**. A transmission counts as shared when both received exactly the same
+the time they were all listening. The comparison is a tile on the Overview. Select it to open the full table. A transmission counts as shared when both received exactly the same
 packet by the same path.
 
 With `--lan`, anyone on the network can also connect and disconnect radios, and send messages and
@@ -117,6 +121,8 @@ removes the note.
 
 ### Sending
 
+![The Messages page: messages on one channel, and the box that sends one](docs/screenshots/messages.png)
+
 The box at the bottom of the **Messages** page sends to a channel from any connected radio. It is ready once the radio's
 channels have been read, up to a minute after connecting. A message is sent once, without retries.
 
@@ -127,7 +133,7 @@ than 1.14 drop packets with more than 1.
 
 ### Ping
 
-![A ping and a ping test: which repeaters answered each radio, and the signal both ways](docs/screenshots/ping.png)
+![A ping: which repeaters answered each radio, and the signal both ways](docs/screenshots/ping.png)
 
 **Ping** on the **Tests** page asks every repeater within direct reach of a radio how well it hears that
 radio. Each one that answers is listed with the signal both ways: how well it received the ping, and
@@ -165,6 +171,8 @@ A test can send pings in place of messages. It then shows, for each radio, how m
 repeater answered and the typical signal both ways. A ping test needs no channel, and may send up to 60
 pings in all, at least 1 minute apart.
 
+![A ping test: how many pings each repeater answered, for each radio](docs/screenshots/pingtest.png)
+
 ### Map
 
 ![The Map page: routers by distance and direction, with the ones that picked up your messages](docs/screenshots/map.png)
@@ -184,7 +192,7 @@ The table beside it lists the same routers with distance, direction, signal and 
 their position are listed under "Position unknown". Owners set positions by hand, so some are rough or wrong.
 
 The page needs to know where your radio is. A radio that has its own position set fills this in when it
-connects. Otherwise type the latitude and longitude at the bottom of the page. It is kept in `radios.json` on
+connects. Otherwise type the latitude and longitude on the **Radios** page. It is kept in `radios.json` on
 your PC only. Keep in mind that a screenshot of the map shows roughly where you are.
 
 ### Router status

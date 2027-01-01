@@ -2,6 +2,7 @@
 @if (Available.Count > 1)
 {
     <div class="choices" role="group" aria-label="Radio">
+        <span class="label" aria-hidden="true">Radio</span>
         <button aria-pressed="@On(null)" @onclick="() => Choose(null)">All radios</button>
         @foreach (var r in Available)
         {

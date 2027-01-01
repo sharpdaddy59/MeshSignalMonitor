@@ -4,28 +4,39 @@
     var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0];
     var wanted = Feed.Picture.Radios.Where(r => r.Wanted).ToList();
 }
+@* A band that says what this is and what it is connected to, then the pages as tabs. *@
 <header class="bar">
-    <a class="brand" href="">
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1" y="10" width="3" height="5" rx="1" /><rect x="6.5" y="6" width="3" height="9" rx="1" /><rect x="12" y="1" width="3" height="14" rx="1" /></svg>
-        MeshCore Signal Monitor
-    </a>
-    <nav aria-label="Pages">
+    <div class="masthead">
+        <a class="brand" href="">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1" y="10" width="3" height="5" rx="1" /><rect x="6.5" y="6" width="3" height="9" rx="1" /><rect x="12" y="1" width="3" height="14" rx="1" /></svg>
+            MeshCore Signal Monitor
+        </a>
+        <div class="links">
+            @foreach (var r in wanted)
+            {
+                <span @key="r.Name" class="chip" data-tip="@LinkMark.Describe(r)"><LinkMark Radio="r" Compact /></span>
+            }
+            @if (wanted.Count == 0) { <a class="chip" href="radios">No radio connected</a> }
+            @* The choice lives in the browser, not here: app.js sets data-theme on the page and the stylesheet shows the matching icon and word. *@
+            <button type="button" class="theme" aria-label="Light or dark colours" data-tip="Colours: as Windows is set, light or dark. Select to change.">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" class="auto"><circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M8 2.4a5.6 5.6 0 0 1 0 11.2z" fill="currentColor" /></svg>
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" class="light" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3" /><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3.05 3.05l1.1 1.1M11.85 11.85l1.1 1.1M3.05 12.95l1.1-1.1M11.85 4.15l1.1-1.1" /></svg>
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" class="dark"><path d="M13.6 9.8A6 6 0 0 1 6.2 2.4a6 6 0 1 0 7.4 7.4z" fill="currentColor" /></svg>
+                <span class="auto">Auto</span><span class="light">Light</span><span class="dark">Dark</span>
+            </button>
+            @* Only shown in the program's own window, which listens for it. See app.js. *@
+            <button type="button" class="exit" data-app="exit" data-tip="Stop recording and close MeshCore Signal Monitor">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 2v6" /><path d="M4.2 4.6a5.3 5.3 0 1 0 7.6 0" /></svg>Exit
+            </button>
+        </div>
+    </div>
+    <nav class="tabs" aria-label="Pages">
         <a href="" aria-current="@Current(path.Length == 0 || path.StartsWith("router/", StringComparison.Ordinal))">Overview</a>
         <a href="messages" aria-current="@Current(path == "messages")">Messages</a>
         <a href="map" aria-current="@Current(path == "map")">Map</a>
         <a href="tests" aria-current="@Current(path == "tests")">Tests</a>
         <a href="radios" aria-current="@Current(path == "radios")">Radios</a>
     </nav>
-    <div class="links">
-        @foreach (var r in wanted)
-        {
-            <span @key="r.Name" class="chip" data-tip="@LinkMark.Describe(r)"><LinkMark Radio="r" Compact /></span>
-        }
-        @if (wanted.Count == 0) { <a class="chip" href="radios">No radio connected</a> }
-        <span class="version" data-tip="The version of MeshCore Signal Monitor that is running">@AppVersion.Text</span>
-        @* Only shown in the program's own window, which listens for it. See app.js. *@
-        <button type="button" class="exit" data-app="exit" data-tip="Stop recording and close MeshCore Signal Monitor">Exit</button>
-    </div>
 </header>
 @code {
     private static string? Current(bool here) => here ? "page" : null;

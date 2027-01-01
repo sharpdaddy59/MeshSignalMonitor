@@ -32,15 +32,10 @@
 {
     <p class="notice">▲ @notice</p>
 }
+var comparison = Radios.Count > 1 ? Comparison(scope) : null;
 <section class="tiles">
-    @if (scope.Live)
-    {
-        var total = View.Data.Receptions;
-        <div><span>Last packet</span><strong>@(total.Count == 0 ? "None yet" : Format.Ago(now - total[^1].Time))</strong><small>@total.Count.ToString("N0") recorded in total</small></div>
-    }
-    else { <div><span>Listened</span><strong>@Format.Length(listened)</strong><small>@Format.When(scope)</small></div> }
-    <div><span>Packets, @Format.Short(scope)</span><strong>@all.Count.ToString("N0")</strong><small>@RateNote(scope, all.Count, listened)</small></div>
     <div><span>Routers heard, @Format.Short(scope)</span><strong>@seen.Routers.Count(r => r.Health != Health.Unclear)</strong><small>directly, by @(Radios.Count > 1 ? "any radio" : "this radio")</small></div>
+    <div><span>Packets, @Format.Short(scope)</span><strong>@all.Count.ToString("N0")</strong><small>@RateNote(scope, all.Count, listened)</small></div>
     @if (!scope.Live)
     {
         var messages = Exchange.All(seen.Data);
@@ -53,8 +48,9 @@
             <span>Need a look</span><strong><i aria-hidden="true">▲</i>@flagged</strong><small>@(only ? "showing only these · show all" : "routers fading or quiet · show only these")</small>
         </button>
     }
+    @if (comparison is not null) { <Compare Data="comparison" Period="@Format.Short(scope)" Tile Changed="StateHasChanged" /> }
 </section>
-@if (Radios.Count > 1 && Comparison(scope) is { } comparison) { <Compare Data="comparison" Period="@Format.Short(scope)" /> }
+@if (comparison is not null && Selection.CompareOpen) { <Compare Data="comparison" Period="@Format.Short(scope)" /> }
 
 <section class="card">
     <h2>Routers I hear <Info Text="Strongest first, with any that need a look on top. Select one for details." /></h2>
@@ -67,7 +63,7 @@
     }
 </section>
 
-<div class="cols even">
+<div class="cols even top">
     <section class="card">
         <div class="row">
             <h2>Latest messages</h2>
@@ -75,10 +71,10 @@
         </div>
         <MessageList Last="4" Brief />
     </section>
-    <section class="card">
-        <h2>Packets received <Info Text="Each repeated copy counts, because each one takes airtime." /></h2>
+    <details class="card fold" data-keep="packets" data-open="1">
+        <summary><h2>Packets received <Info Text="Each repeated copy counts, because each one takes airtime." /></h2></summary>
         <TrafficChart View="View" From="span.From" To="span.To" />
-    </section>
+    </details>
 </div>
 }
 @code {
@@ -88,11 +84,14 @@
 
     private string Stamp(DateTimeOffset t) => t.ToString(t.Date == View.Now.Date ? "HH:mm" : "ddd HH:mm", CultureInfo.CurrentCulture);
 
+    /// <summary>How busy the period was, and how fresh or how long the listening.</summary>
     private string RateNote(Period scope, int packets, TimeSpan listened)
     {
         if (listened.TotalMinutes < 1) return "no listening recorded";
-        var rate = $"{packets / listened.TotalHours:0} per hour of listening";
-        return scope.Key == "all" ? rate : $"{rate} · typically {View.TypicalPerHour:0}";
+        var rate = $"{packets / listened.TotalHours:0} per hour";
+        if (!scope.Live) return $"{rate} · listened {Format.Length(listened)}";
+        var last = View.Data.Receptions is [.., var newest] ? $" · last {Format.Ago(View.Now - newest.Time)}" : "";
+        return (scope.Key == "all" ? rate : $"{rate} · typically {View.TypicalPerHour:0}") + last;
     }
 
     /// <summary>Null unless at least two radios listened at the same time in the period.</summary>
