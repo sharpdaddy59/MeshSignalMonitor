@@ -36,6 +36,16 @@ Disconnect the MeshCore app from the radio first, since a radio accepts one conn
 The program is not code-signed, so Windows may show "Windows protected your PC" the first time. Choose
 **More info**, then **Run anyway**.
 
+To check a download, compare its SHA-256 with the one in the release notes:
+
+```
+certutil -hashfile MeshSignalMonitor-v1.2.3-win-x64.zip SHA256
+```
+
+Releases after v1.4.0 also carry a record, made by GitHub, that the zip was built from this repository's
+source at that tag. With the [GitHub CLI](https://cli.github.com) installed, check it with
+`gh attestation verify <the zip> -R <owner>/<repository>`, using the owner and repository from this page's address.
+
 The options below work the same with the exe, for example `MeshSignalMonitor.Dashboard.exe --lan`. Records go
 into a `data` folder in the folder the program is started from. The version shows at the right of the top
 bar. To update, replace the program files with those of a newer release and keep the `data` folder.

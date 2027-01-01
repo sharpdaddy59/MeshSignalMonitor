@@ -7,6 +7,10 @@ on:
 
 permissions:
   contents: write
+  # The three below let the build record proof of where the zip came from.
+  id-token: write
+  attestations: write
+  artifact-metadata: write
 
 jobs:
   release:
@@ -36,9 +40,19 @@ jobs:
           Copy-Item README.md, LICENSE "out/$name"
           Compress-Archive -Path "out/$name" -DestinationPath "$name.zip"
           "ZIP=$name.zip" >> $env:GITHUB_ENV
+          "SHA256=$((Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower())" >> $env:GITHUB_ENV
+
+      # Lets anyone confirm the zip was built here from this tag: gh attestation verify <zip> -R <owner>/<repo>
+      - name: Record where the zip was built
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ env.ZIP }}
 
       - name: Create the release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:TAG $env:ZIP --title $env:TAG --generate-notes --verify-tag
+        run: |
+          $fence = [string]::new([char]96, 3)
+          $notes = "**SHA-256 of $env:ZIP**", $fence, $env:SHA256, $fence, "" -join "`n"
+          gh release create $env:TAG $env:ZIP --title $env:TAG --notes $notes --generate-notes --verify-tag
