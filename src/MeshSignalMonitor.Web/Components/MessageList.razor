@@ -1,0 +1,92 @@
+@inherits LivePage
+@* Channel messages, newest last. Opening one shows every path a copy took. *@
+@{
+    var scope = Scope;
+    // A length of time up to now would hide yesterday's conversation, so only a marker's or a test's period narrows it.
+    var shown = Exchange.All(scope.Preset ? View.Data : In(View, scope).Data).Where(m => Channel is null || m.Text.Channel == Channel).TakeLast(Last).ToList();
+}
+@if (Brief)
+{
+    <div class="brief">
+        @if (shown.Count == 0) { <p class="empty">@Empty(scope)</p> }
+        @Items(shown)
+    </div>
+}
+else
+{
+    <div class="messages" @key="@($"messages {Channel} {scope.Key} {Selection.Radio}")" tabindex="0" role="log" aria-label="Messages, newest last">
+        @if (shown.Count == 0) { <p class="empty">@Empty(scope)</p> }
+        @Items(shown)
+    </div>
+}
+@code {
+    /// <summary>Only this channel, or null for all of them.</summary>
+    [Parameter] public string? Channel { get; set; }
+
+    /// <summary>How many of the newest to show.</summary>
+    [Parameter] public int Last { get; set; } = 200;
+
+    /// <summary>A few lines as part of a page, not a list that scrolls and follows the newest.</summary>
+    [Parameter] public bool Brief { get; set; }
+
+    private string Empty(Period scope) =>
+        (Channel is null ? "No readable messages" : $"No messages on {Channel}") + (scope.Preset ? " yet." : " in this period.");
+
+    private RenderFragment Items(List<Exchange> shown) => @<text>
+        @foreach (var m in shown)
+        {
+            <details class="@(m.Sent is null ? "message" : "message mine")" @key="Key(m)">
+                <summary class="@(m.Copies.Count == 0 ? "bare" : null)">
+                    <span class="meta"><b>@(m.Text.Sender.Length > 0 ? m.Text.Sender : "Unknown sender")</b> @m.Text.Channel · @Stamp(m.Time)@(m.Sent is null ? "" : " · sent from here")</span>
+                    <span class="text">@m.Text.Text</span>
+                    @if (m.Sent is null) { <span class="meta">@Copies(m)</span> }
+                    else { var (dot, text) = Outcome(m); <span class="meta outcome"><i class="@dot" aria-hidden="true"></i>@text</span> }
+                </summary>
+                <ol>
+                    @foreach (var c in Merge.Transmissions(m.Copies))
+                    {
+                        <li>@Route(c[0].Packet) <span class="meta">@Signals(c)</span></li>
+                    }
+                </ol>
+            </details>
+        }
+    </text>;
+
+    private string Stamp(DateTimeOffset t) => t.ToString(t.Date == View.Now.Date ? "HH:mm" : "ddd HH:mm", CultureInfo.CurrentCulture);
+
+    private static object Key(Exchange m) => (object?)m.Sent ?? m.Copies[0];
+
+    /// <summary>What became of a message sent from here.</summary>
+    private (string Dot, string Text) Outcome(Exchange m)
+    {
+        var ids = m.Sent!.IdBytes is { } n ? $" · {n}-byte IDs" : "";
+        var repeats = Merge.Transmissions(m.Copies.Where(c => c.Packet.Hops > 0)).Count;
+        if (repeats == 0)
+            return View.Now - m.Time < TestResult.RepeatWait ? ("due", "Listening for repeats…" + ids) : ("lost", "No repeats heard" + ids);
+        var further = m.Copies.Any(c => c.Packet.Hops > 1);
+        return (further ? "far" : "near",
+            $"{(further ? "Went further · picked up" : "Picked up only ·")} by {string.Join(", ", m.FirstRouters.Select(View.NameOf))} · {repeats} {(repeats == 1 ? "repeat" : "repeats")} heard{ids}");
+    }
+
+    private string Copies(Exchange m)
+    {
+        var copies = Merge.Transmissions(m.Copies).Count;
+        var by = "";
+        if (Radios.Count > 1)
+        {
+            var time = m.Copies[0].Time;
+            var heard = m.Copies.Select(c => c.Radio).Distinct().Order().ToList();
+            var missed = Radios.Where(r => !heard.Contains(r.Name) && r.View.Data.Listening.Any(l => l.Start <= time && time <= l.End)).Select(r => r.Name).ToList();
+            by = $", heard by {string.Join(" and ", heard)}" + (missed.Count > 0 ? $", missed by {string.Join(" and ", missed)}" : "");
+        }
+        var fewest = m.Copies.Min(c => c.Packet.Hops);
+        var best = fewest switch { 0 => "heard straight from the sender", 1 => "1 hop at best", _ => $"{fewest} hops at best" };
+        return $"{copies} {(copies == 1 ? "copy" : "copies")}, {best}{by}";
+    }
+
+    private string Signals(List<Reception> copy) => Radios.Count == 1
+        ? Format.Db(copy[0].Snr) + " dB"
+        : string.Join(", ", copy.OrderBy(c => c.Radio).Select(c => $"{c.Radio} {Format.Db(c.Snr)} dB"));
+
+    private string Route(Packet p) => p.Hops == 0 ? "Straight from the sender" : string.Join(" → ", p.PathIds().Select(View.NameOf));
+}

@@ -173,3 +173,8 @@ p.maplegend { justify-content: center; } p.maplegend i { display: inline-block; 
 p.maplegend i.spot1 { background: color-mix(in srgb, var(--k0) 30%, var(--surface)); margin-right: -3px; } p.maplegend i.spot2 { background: var(--k0); }
 p.maplegend i.stroke { width: 18px; height: 3px; border-radius: 2px; background: var(--k1); } p.maplegend i.dashes { width: 18px; height: 3px; border-radius: 0; background: linear-gradient(90deg, var(--k1) 50%, transparent 50%) 0 0 / 6px 100%; } p.maplegend i.hollow { border: 2px solid var(--k1); } p.maplegend i.ringed { border: 1px dashed var(--ink2); }
 .routers tr.still { cursor: default; } .unsure { margin-left: 5px; cursor: help; } .places td:first-child { width: 1%; white-space: nowrap; padding-right: 24px; font-weight: 500; } .places .plan { margin: 0; } .places input { width: 220px; }
+.fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; position: relative; padding-right: 26px; cursor: pointer; list-style: none; } .fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: ""; position: absolute; right: 6px; top: 6px; width: 7px; height: 7px; border: solid var(--ink2); border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .6; transition: transform .15s; }
+.fold[open] > summary::after { transform: rotate(-135deg); top: 10px; } .fold > summary:hover::after { opacity: 1; } .fold[open] > summary { margin-bottom: 4px; } .fold > summary .meta { overflow-wrap: anywhere; }
+.brief .message:last-child { border-bottom: 0; } .brief { margin-top: 6px; }
+.chat.page .messages { flex: none; height: calc(100vh - 330px); min-height: 280px; }

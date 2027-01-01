@@ -1,5 +1,5 @@
-@* Shape and word carry the state; color only supports them. Normal is the quiet one, so the others stand out. *@
-<span class="health @Value.ToString().ToLowerInvariant() @(Pill ? "pill" : null)"><span class="mark" aria-hidden="true">@Icon</span><span class="@(Value == Health.Normal && !Full ? "hide" : null)">@Value</span></span>
+@* Shape and word carry the state; color only supports them. Normal and Learning need no attention, so a list shows only their marks and the others stand out. *@
+<span class="health @Value.ToString().ToLowerInvariant() @(Pill ? "pill" : null)"><span class="mark" aria-hidden="true">@Icon</span><span class="@(Value is Health.Normal or Health.Learning && !Full ? "hide" : null)">@Value</span></span>
 @code {
     [Parameter, EditorRequired] public Health Value { get; set; }
 

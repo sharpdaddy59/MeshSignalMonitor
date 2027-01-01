@@ -43,6 +43,24 @@ document.addEventListener('submit', () => following = true); // show what was ju
 new MutationObserver(follow).observe(document.body, { childList: true, subtree: true });
 follow();
 
+// Sections marked data-keep stay open or closed as the reader left them, also after a restart.
+// data-open says how one starts out. The page never sets "open" itself, so a redraw leaves the reader's choice alone.
+const kept = id => localStorage.getItem(`open ${id}`);
+function keep() {
+    for (const d of document.querySelectorAll('details[data-keep]')) {
+        const want = (kept(d.dataset.keep) ?? d.dataset.open) === '1';
+        if (d.dataset.set !== d.dataset.keep + want) { d.open = want; d.dataset.set = d.dataset.keep + want; }
+    }
+}
+document.addEventListener('toggle', e => {
+    const d = e.target;
+    if (!d.dataset?.keep || d.dataset.set === d.dataset.keep + d.open) return; // set by keep(), not by the reader
+    localStorage.setItem(`open ${d.dataset.keep}`, d.open ? '1' : '0');
+    d.dataset.set = d.dataset.keep + d.open;
+}, true);
+new MutationObserver(keep).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-open', 'data-keep'] });
+keep();
+
 // The tab title follows the page heading.
 const app = document.title;
 new MutationObserver(() => {

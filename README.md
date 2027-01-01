@@ -109,7 +109,7 @@ A marker can be about all radios or about one. Each marker then:
 
 Every test is in that list as a period too, and shows as a bar along the top of the charts. Looking back
 at a period that has ended, the signal shown for a router is its typical one in that period, and the
-status column is left out, since status is about now. The message list follows a marker's or a test's
+status column is left out, since status is about now. The Messages page follows a marker's or a test's
 period, but not the fixed lengths of time.
 
 Nothing is deleted or moved by any of this. Markers are kept in `markers.tsv`, and removing one only
@@ -117,7 +117,7 @@ removes the note.
 
 ### Sending
 
-The box under **Messages** sends to a channel from any connected radio. It is ready once the radio's
+The box at the bottom of the **Messages** page sends to a channel from any connected radio. It is ready once the radio's
 channels have been read, up to a minute after connecting. A message is sent once, without retries.
 
 Each sent message then shows which repeaters picked it up: the first ID in the path of every repeat your
@@ -153,6 +153,9 @@ if no repeat was heard.
 
 Under that, **Received during the test** shows what each radio heard while the test ran, and
 **Show this period on the Overview** opens the whole Overview for just that time.
+
+Finished tests fold down to one line each, with the newest open. Select a line to open it, and the page
+remembers what you left open, as it does for the Ping section.
 
 Every message is repeated all over the area, so a test is limited to 30 messages in all, at least 2
 minutes apart, and can't use the Public channel. Messages that weren't sent, or that the radio didn't

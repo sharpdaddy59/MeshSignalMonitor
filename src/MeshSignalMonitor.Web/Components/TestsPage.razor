@@ -10,8 +10,11 @@
 <TopBar />
 <h1 class="hide">Tests</h1>
 
-<section class="card">
-    <h2>Ping <Info Text="Asks every repeater within direct reach how well it hears the radio. Nothing is passed on, so this is about your nearest repeaters only. A repeater answers a few pings a minute at most, from anyone, and some never answer." /></h2>
+<details class="card fold" data-keep="ping" data-open="1">
+    <summary>
+        <h2>Ping <Info Text="Asks every repeater within direct reach how well it hears the radio. Nothing is passed on, so this is about your nearest repeaters only. A repeater answers a few pings a minute at most, from anyone, and some never answer." /></h2>
+        <span class="meta">@LastPings(now)</span>
+    </summary>
     <p class="sub">Shows which repeaters hear a radio directly, and how well.</p>
     @{ var canPing = Feed.Picture.Radios.Where(r => r.Sending?.SendPing is not null).ToList(); }
     @if (canPing.Count == 0) { <p class="empty">Connect a radio first, and wait until its channels have been read.</p> }
@@ -46,7 +49,7 @@
             }
         }
     }
-</section>
+</details>
 
 @if (Runner.Current is { } run)
 {
@@ -106,8 +109,11 @@ else
 {
     var pings = r.Plan.Kind == TestKind.Pings;
     var result = TestResult.Of(r, messages, all.Resolve, now);
-    <section class="card" @key="r.Number">
-        <h2>Test @r.Number@(pings ? ": pings" : "")</h2>
+    <details class="card fold" @key="r.Number" data-keep="@($"test {r.Number}")" data-open="@(r.Number == Runner.Runs[^1].Number ? "1" : "0")">
+        <summary>
+            <h2>Test @r.Number@(pings ? ": pings" : "")</h2>
+            <span class="meta">@Glance(r, result)</span>
+        </summary>
         <p class="sub">@r.Started.ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture)@(pings ? $", one ping every {(r.Plan.Minutes == 1 ? "minute" : $"{r.Plan.Minutes} minutes")}" : $" on {r.Plan.Channel}, one message every {r.Plan.Minutes} minutes")@(Ending(r))</p>
         @if (pings)
         {
@@ -199,7 +205,7 @@ else
                 }
             </table>
         </details>
-    </section>
+    </details>
 }
 @code {
     private readonly HashSet<string> _without = [];
@@ -216,6 +222,25 @@ else
         { Replies.Count: 0 } => "No answer",
         var ping => string.Join(", ", ping.Replies.Select(a => $"{Who(a.Id)} heard it at {Format.Db(a.HeardUs)} dB")),
     };
+
+    /// <summary>The latest ping of each radio in a few words, for when the details are folded away.</summary>
+    private string LastPings(DateTimeOffset now) => string.Join(" · ", Feed.Picture.Radios.Where(r => r.View.Data.Pings.Count > 0).Select(r =>
+    {
+        var last = r.View.Data.Pings[^1];
+        var when = last.Time.ToString(last.Time.Date == now.Date ? "HH:mm" : "ddd d MMM HH:mm", CultureInfo.CurrentCulture);
+        return $"{r.Name} {when}: {(last.Replies.Count == 0 ? "no answer" : last.Replies.Count == 1 ? "1 repeater answered" : $"{last.Replies.Count} repeaters answered")}";
+    }));
+
+    /// <summary>A test in one line, for when its details are folded away.</summary>
+    private static string Glance(TestRun run, TestResult result)
+    {
+        var pings = run.Plan.Kind == TestKind.Pings;
+        var radios = pings
+            ? PingSummary.Of(run).Select(x => $"{x.Radio} {x.Answered} of {x.Counted} answered")
+            : result.Radios.Select(x => $"{x.Radio} {x.PickedUp} of {x.Counted} picked up");
+        var state = run.State == TestState.Running ? " · still running" : "";
+        return $"{run.Started.ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture)}{(pings ? "" : $" · {run.Plan.Channel}")} · {string.Join(" · ", radios)}{state}";
+    }
 
     private async Task PingFrom(string radio)
     {

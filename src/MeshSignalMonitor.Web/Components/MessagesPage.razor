@@ -1,0 +1,36 @@
+@page "/messages"
+@inherits LivePage
+@{
+    var scope = Scope;
+    // A channel that is no longer there, as when another radio is chosen, must not leave the list empty.
+    var channel = View.Data.Channels.Contains(Selection.Channel) ? Selection.Channel : null;
+}
+<TopBar />
+<h1 class="hide">Messages</h1>
+@if (Available.Count == 0) { <p class="empty">Nothing recorded yet. <a href="radios">Connect a radio</a> first.</p> }
+else
+{
+<div class="row pick">
+    <Picker Changed="StateHasChanged" />
+    <PeriodPicker Changed="StateHasChanged" />
+</div>
+<section class="card chat page">
+    <h2>Messages <span class="meta">@(scope.Preset ? "" : "· this period")</span></h2>
+    <div class="choices" role="group" aria-label="Channel">
+        <button aria-pressed="@Pressed(channel is null)" @onclick="() => Selection.Channel = null">All</button>
+        @foreach (var name in View.Data.Channels)
+        {
+            <button @key="name" aria-pressed="@Pressed(channel == name)" @onclick="() => Selection.Channel = name">@name</button>
+        }
+    </div>
+    <MessageList Channel="@channel" />
+    <SendBox Channel="@channel" />
+    @if (View.Data.UnreadableMessages > 0)
+    {
+        <p class="sub">@View.Data.UnreadableMessages more on channels @(Radios.Count > 1 ? "these radios don't" : "this radio doesn't") have.</p>
+    }
+</section>
+}
+@code {
+    private static string Pressed(bool on) => on ? "true" : "false";
+}

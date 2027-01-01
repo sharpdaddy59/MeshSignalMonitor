@@ -67,6 +67,9 @@ public sealed class Selection
     /// <summary>The key of the chosen <see cref="MeshSignalMonitor.Period"/>.</summary>
     public string Period { get; set; } = MeshSignalMonitor.Period.Default;
 
+    /// <summary>The channel whose messages show. Null for all of them.</summary>
+    public string? Channel { get; set; }
+
     /// <summary>Whether the radio comparison shows its table.</summary>
     public bool CompareOpen { get; set; }
 

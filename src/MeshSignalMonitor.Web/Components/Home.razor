@@ -56,107 +56,37 @@
 </section>
 @if (Radios.Count > 1 && Comparison(scope) is { } comparison) { <Compare Data="comparison" Period="@Format.Short(scope)" /> }
 
-<div class="cols">
-    <section class="card">
-        <h2>Routers I hear <Info Text="Strongest first, with any that need a look on top. Select one for details." /></h2>
-        @if (only) { <p class="sub">Only the @flagged that need a look. <button @onclick="() => _flaggedOnly = false">Show all</button></p> }
-        @if (main.Count == 0) { <p class="empty">@(scope.Key == "all" ? "No routers heard often enough yet." : $"No routers heard often enough, {Format.Short(scope)}.")</p> }
-        else { @Table(main, scope) }
-        @if (rest.Count > 0)
-        {
-            <details class="table"><summary>Rarely heard or unclear (@rest.Count)</summary>@Table(rest, scope)</details>
-        }
-    </section>
+<section class="card">
+    <h2>Routers I hear <Info Text="Strongest first, with any that need a look on top. Select one for details." /></h2>
+    @if (only) { <p class="sub">Only the @flagged that need a look. <button @onclick="() => _flaggedOnly = false">Show all</button></p> }
+    @if (main.Count == 0) { <p class="empty">@(scope.Key == "all" ? "No routers heard often enough yet." : $"No routers heard often enough, {Format.Short(scope)}.")</p> }
+    else { @Table(main, scope) }
+    @if (rest.Count > 0)
+    {
+        <details class="table"><summary>Rarely heard or unclear (@rest.Count)</summary>@Table(rest, scope)</details>
+    }
+</section>
 
-    <section class="card chat">
-        <h2>Messages <span class="meta">@(scope.Preset ? "" : "· this period")</span></h2>
-        @{
-            // A length of time up to now would hide yesterday's conversation, so only a marker's or a test's period narrows it.
-            var shown = Exchange.All(scope.Preset ? View.Data : seen.Data).Where(m => _channel is null || m.Text.Channel == _channel).TakeLast(200).ToList();
-        }
-        <div class="choices" role="group" aria-label="Channel">
-            <button aria-pressed="@Pressed(_channel is null)" @onclick="() => _channel = null">All</button>
-            @foreach (var name in View.Data.Channels)
-            {
-                <button @key="name" aria-pressed="@Pressed(_channel == name)" @onclick="() => _channel = name">@name</button>
-            }
+<div class="cols even">
+    <section class="card">
+        <div class="row">
+            <h2>Latest messages</h2>
+            <a class="button" href="messages">All messages</a>
         </div>
-        <div class="messages" @key="@($"messages {_channel} {scope.Key} {Selection.Radio}")" tabindex="0" role="log" aria-label="Messages, newest last">
-            @if (shown.Count == 0) { <p class="empty">@(_channel is null ? "No readable messages" : $"No messages on {_channel}")@(scope.Preset ? " yet." : " in this period.")</p> }
-            @foreach (var m in shown)
-            {
-                <details class="@(m.Sent is null ? "message" : "message mine")" @key="Key(m)">
-                    <summary class="@(m.Copies.Count == 0 ? "bare" : null)">
-                        <span class="meta"><b>@(m.Text.Sender.Length > 0 ? m.Text.Sender : "Unknown sender")</b> @m.Text.Channel · @Stamp(m.Time)@(m.Sent is null ? "" : " · sent from here")</span>
-                        <span class="text">@m.Text.Text</span>
-                        @if (m.Sent is null) { <span class="meta">@Copies(m)</span> }
-                        else { var (dot, text) = Outcome(m); <span class="meta outcome"><i class="@dot" aria-hidden="true"></i>@text</span> }
-                    </summary>
-                    <ol>
-                        @foreach (var c in Merge.Transmissions(m.Copies))
-                        {
-                            <li>@Route(c[0].Packet) <span class="meta">@Signals(c)</span></li>
-                        }
-                    </ol>
-                </details>
-            }
-        </div>
-        <SendBox Channel="@_channel" />
-        @if (View.Data.UnreadableMessages > 0)
-        {
-            <p class="sub">@View.Data.UnreadableMessages more on channels @(Radios.Count > 1 ? "these radios don't" : "this radio doesn't") have.</p>
-        }
+        <MessageList Last="4" Brief />
+    </section>
+    <section class="card">
+        <h2>Packets received <Info Text="Each repeated copy counts, because each one takes airtime." /></h2>
+        <TrafficChart View="View" From="span.From" To="span.To" />
     </section>
 </div>
-
-<section class="card">
-    <h2>Packets received <Info Text="Each repeated copy counts, because each one takes airtime." /></h2>
-    <TrafficChart View="View" From="span.From" To="span.To" />
-</section>
 }
 @code {
-    private string? _channel;
     private bool _flaggedOnly;
 
     private static string Pressed(bool on) => on ? "true" : "false";
 
     private string Stamp(DateTimeOffset t) => t.ToString(t.Date == View.Now.Date ? "HH:mm" : "ddd HH:mm", CultureInfo.CurrentCulture);
-
-    private static object Key(Exchange m) => (object?)m.Sent ?? m.Copies[0];
-
-    /// <summary>What became of a message sent from here.</summary>
-    private (string Dot, string Text) Outcome(Exchange m)
-    {
-        var ids = m.Sent!.IdBytes is { } n ? $" · {n}-byte IDs" : "";
-        var repeats = Merge.Transmissions(m.Copies.Where(c => c.Packet.Hops > 0)).Count;
-        if (repeats == 0)
-            return View.Now - m.Time < TestResult.RepeatWait ? ("due", "Listening for repeats…" + ids) : ("lost", "No repeats heard" + ids);
-        var further = m.Copies.Any(c => c.Packet.Hops > 1);
-        return (further ? "far" : "near",
-            $"{(further ? "Went further · picked up" : "Picked up only ·")} by {string.Join(", ", m.FirstRouters.Select(View.NameOf))} · {repeats} {(repeats == 1 ? "repeat" : "repeats")} heard{ids}");
-    }
-
-    private string Copies(Exchange m)
-    {
-        var copies = Merge.Transmissions(m.Copies).Count;
-        var by = "";
-        if (Radios.Count > 1)
-        {
-            var time = m.Copies[0].Time;
-            var heard = m.Copies.Select(c => c.Radio).Distinct().Order().ToList();
-            var missed = Radios.Where(r => !heard.Contains(r.Name) && r.View.Data.Listening.Any(l => l.Start <= time && time <= l.End)).Select(r => r.Name).ToList();
-            by = $", heard by {string.Join(" and ", heard)}" + (missed.Count > 0 ? $", missed by {string.Join(" and ", missed)}" : "");
-        }
-        var fewest = m.Copies.Min(c => c.Packet.Hops);
-        var best = fewest switch { 0 => "heard straight from the sender", 1 => "1 hop at best", _ => $"{fewest} hops at best" };
-        return $"{copies} {(copies == 1 ? "copy" : "copies")}, {best}{by}";
-    }
-
-    private string Signals(List<Reception> copy) => Radios.Count == 1
-        ? Format.Db(copy[0].Snr) + " dB"
-        : string.Join(", ", copy.OrderBy(c => c.Radio).Select(c => $"{c.Radio} {Format.Db(c.Snr)} dB"));
-
-    private string Route(Packet p) => p.Hops == 0 ? "Straight from the sender" : string.Join(" → ", p.PathIds().Select(View.NameOf));
 
     private string RateNote(Period scope, int packets, TimeSpan listened)
     {
