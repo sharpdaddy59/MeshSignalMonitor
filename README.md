@@ -18,6 +18,10 @@ dashboard in its own window:
 It transmits only when you press Send or Ping, or while a test you started is running, and never changes your
 radio's settings.
 
+**[Watch the two-minute overview on YouTube](https://www.youtube.com/watch?v=-Wxkz3Rxgec)**
+
+<a href="https://www.youtube.com/watch?v=-Wxkz3Rxgec"><img src="docs/screenshots/video.png" width="480" alt="Video: which MeshCore repeaters can actually hear you?"></a>
+
 ## Requirements
 
 - Windows 10 (version 2004) or later, 64-bit, with Bluetooth
